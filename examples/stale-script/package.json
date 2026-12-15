@@ -1,0 +1,8 @@
+{
+  "name": "cc-stale-script",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node app.mjs"
+  }
+}
