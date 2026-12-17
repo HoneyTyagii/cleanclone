@@ -1,5 +1,7 @@
 # Security model
 
+> [M1 amendment](m1-amendment.md) applies only to the closed synthetic lifecycle control. General project execution remains blocked.
+
 Protect the contributor’s files, credentials, network, compute budget and report integrity. Treat repository text, archives, scripts, dependencies and process output as untrusted. Rootless containers share the host kernel. The MVP restricts execution to reviewed local projects on Linux. Public GitHub URLs always receive static analysis.
 
 ## Intake and trust

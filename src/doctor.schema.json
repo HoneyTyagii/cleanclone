@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CleanClone M1 doctor result",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "version",
+    "mode",
+    "verdict",
+    "reason",
+    "exitCode"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "version": {
+      "type": "string"
+    },
+    "mode": {
+      "const": "doctor"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "host": {
+      "type": "object"
+    },
+    "profile": {
+      "type": "object"
+    },
+    "image": {
+      "$ref": "#/$defs/digest"
+    },
+    "environmentDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "executionDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "observedDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "cleanup": {
+      "enum": ["confirmed", "uncertain"]
+    },
+    "runs": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["isolated"],
+        "properties": {
+          "isolated": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "verdict": {
+      "type": "string"
+    },
+    "exitCode": {
+      "type": "integer"
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "verdict": {
+          "const": "feasible"
+        },
+        "exitCode": {
+          "const": 0
+        },
+        "reason": {
+          "const": "closed_control_passed"
+        },
+        "cleanup": {
+          "const": "confirmed"
+        },
+        "runs": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/successRun"
+          }
+        }
+      },
+      "required": [
+        "runs",
+        "cleanup",
+        "executionDigest",
+        "observedDigest",
+        "host",
+        "profile",
+        "environmentDigest",
+        "image"
+      ]
+    },
+    {
+      "properties": {
+        "verdict": {
+          "const": "failed"
+        },
+        "exitCode": {
+          "const": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "verdict": {
+          "enum": ["blocked", "inconclusive"]
+        },
+        "exitCode": {
+          "const": 2
+        }
+      }
+    },
+    {
+      "properties": {
+        "verdict": {
+          "const": "error"
+        },
+        "exitCode": {
+          "const": 3
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "successRun": {
+      "type": "object",
+      "required": [
+        "isolated",
+        "restricted",
+        "mounts",
+        "loopbackOnly",
+        "egressDenied",
+        "intact",
+        "emptyTree",
+        "listener",
+        "install",
+        "startExit",
+        "storage",
+        "limits",
+        "node",
+        "npm",
+        "observedDigest",
+        "samples",
+        "output"
+      ],
+      "properties": {
+        "isolated": {
+          "const": true
+        },
+        "restricted": {
+          "const": true
+        },
+        "mounts": {
+          "const": true
+        },
+        "loopbackOnly": {
+          "const": true
+        },
+        "egressDenied": {
+          "const": true
+        },
+        "intact": {
+          "const": true
+        },
+        "emptyTree": {
+          "const": true
+        },
+        "listener": {
+          "const": true
+        },
+        "install": {
+          "const": 0
+        },
+        "startExit": {
+          "const": 0
+        },
+        "storage": {
+          "const": {
+            "work": true,
+            "temp": true
+          }
+        },
+        "limits": {
+          "const": {
+            "cpu": 1,
+            "memory": 536870912,
+            "swap": 0,
+            "pids": 128
+          }
+        },
+        "node": {
+          "const": "v24.22.3"
+        },
+        "npm": {
+          "const": "11.19.1"
+        },
+        "observedDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 14999
+          }
+        },
+        "output": {
+          "type": "object",
+          "required": ["stdout", "stderr"],
+          "additionalProperties": false,
+          "properties": {
+            "stdout": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 262144
+            },
+            "stderr": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 262144
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

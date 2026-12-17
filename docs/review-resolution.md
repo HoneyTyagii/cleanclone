@@ -1,5 +1,7 @@
 # Stage 2 review resolution
 
+> [M1 amendment](m1-amendment.md) applies only to the closed synthetic lifecycle control. General project execution remains blocked.
+
 Reviewed against 8869a39. All eight changes are design decisions. Implementation and runtime acceptance remain pending. The original [Stage 1 thresholds](success-criteria.md) still apply.
 
 ## Findings

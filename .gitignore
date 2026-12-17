@@ -1,3 +1,4 @@
 /CleanClone-Examples.zip
 /docs/evidence.md
 *.zip
+/node_modules/

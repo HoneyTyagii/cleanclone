@@ -1,0 +1,49 @@
+# CleanClone
+
+CleanClone M1 is a Linux CLI for testing isolation with a built-in synthetic workload. It accepts no repository targets. The doctor command emits JSON and keeps project execution blocked.
+
+## Local setup
+
+Use Node.js 24, npm 11 and a local rootless Podman engine with cgroup v2, CPU, memory and PID delegation, seccomp and util-linux flock. The image helper uses GNU tar, Bash, ldd and the system Node and npm installations under /usr/bin. Run from the checkout.
+
+```sh
+npm ci --offline --ignore-scripts --no-audit --no-fund
+npm start -- --help
+node src/cli.js --version
+npm test
+node src/cli.js doctor
+```
+
+The last command reports engine capabilities and exits 2 without an image. The executable entry point is `src/cli.js`. No compilation is required.
+
+## Synthetic isolation checks
+
+Inspect the helper before running it. It imports the installed system runtime, npm, shell and shared libraries into local Podman storage. Use only the full image ID returned by this trusted build. The helper creates a new local image on each invocation.
+
+```sh
+probe_image=$(bash tools/probe-image.sh)
+node src/cli.js doctor --image "$probe_image"
+CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration
+```
+
+The reviewed worker requires enforcing SELinux and the root-owned default seccomp policy at `/usr/share/containers/seccomp.json`. Its SHA-256 is pinned in [security.js](src/security.js). A distribution update that changes this policy requires review and a new plan.
+
+The current synthetic profile pins Node v24.22.3 and npm 11.19.1 inside the image. Other runtime versions block the comparison. For a repeat, append `--expect sha256:<64 lowercase hex digits>` to the image command using an independently reviewed execution digest. This optional check only applies to the synthetic diagnostic.
+
+Run the integration suite serially on a dedicated worker with a private IPv4 address. It briefly opens ephemeral TCP listeners on host loopback and a private interface, accepts controls from the same address and checks denial from the container. Allow several minutes. The probe fills private tmpfs mounts, exercises CPU throttling, exhausts a container PID quota, triggers a controlled cgroup OOM kill and compares synthetic npm hooks. The engine timer test runs for about 90 seconds. Tests include interruption and recovery. A private lock and recovery journal live in `~/.cleanclone-m1`. Retain the image for repeat runs or remove that exact image with `podman image rm "$probe_image"` after testing.
+
+### Closed lifecycle control
+
+The original doctor diagnostic deliberately reproduces a skipped hook and returns `lifecycle_unproven` (exit 2). The separate [closed control](docs/m1-amendment.md) requires enforcing SELinux and a local, reviewed scratch image. Use the image ID from the preceding commands.
+
+```sh
+node src/cli.js doctor --image "$probe_image" --plan
+```
+
+Expect `approval_required` (exit 2) and no new containers. Review the reported image, worker, policySpec files, commands, contract and build hashes against trusted inputs. Only after review, set `reviewed_digest` to the exact `executionDigest` including its `sha256:` prefix.
+
+```sh
+node src/cli.js doctor --image "$probe_image" --approve "$reviewed_digest"
+```
+
+Exit 0 with `feasible` means two successful synthetic trials with confirmed cleanup. It grants no permission to run any project. Exit 1 indicates a failed diagnostic, 2 means blocked or inconclusive and 3 means invalid usage or internal failure. See [M1 results](docs/m1-feasibility.md) and the [approved gates](docs/implementation-plan.md#m1-isolation-acceptance).

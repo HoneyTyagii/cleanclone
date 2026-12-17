@@ -1,5 +1,7 @@
 # CleanClone MVP architecture
 
+> [M1 amendment](m1-amendment.md) applies only to the closed synthetic lifecycle control. General project execution remains blocked.
+
 The MVP answers one question for a single-package Node.js 24 service using npm. Can a contributor follow the README from a clean snapshot and obtain the documented HTTP response? The release target is 7 January 2027. This design implements the [Stage 1 requirements](requirements.md) within the [security boundary](security-model.md).
 
 ## Components and data flow
