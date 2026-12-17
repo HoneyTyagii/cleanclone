@@ -1,5 +1,7 @@
 # Technical decisions
 
+> [M1 amendment](m1-amendment.md) applies only to the closed synthetic lifecycle control. General project execution remains blocked.
+
 Proposed for the 7 January 2027 MVP. Each choice prioritizes reproducible evidence, a small operational footprint and the five [fixture outcomes](validation-workflow.md).
 
 | Decision | Alternatives considered | Rationale and cost |
