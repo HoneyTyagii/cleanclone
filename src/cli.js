@@ -7,6 +7,7 @@ const { version } = JSON.parse(
 )
 const help = `CleanClone ${version}
 Usage: cleanclone doctor [--image LOCAL_SHA256_ID [--expect sha256:DIGEST | --plan | --approve sha256:DIGEST]]
+       cleanclone scan DIRECTORY|https://github.com/OWNER/REPO [--ref REF] [--target-node VERSION] [--target-npm VERSION] [--out DIR] [--json]
        cleanclone --help | --version
 Inspect rootless Podman and optionally run only the built-in synthetic M1 probe.
 The image must be a trusted local Node 24 image. Results are JSON.
@@ -32,7 +33,10 @@ function finish(verdict, reason, exitCode) {
   console.log(JSON.stringify(output))
   process.exitCode = exitCode
 }
-if (
+if (command === 'scan') {
+  const { scan } = await import('./scan/index.js')
+  process.exitCode = await scan(process.argv.slice(3))
+} else if (
   flag === undefined &&
   ['--help', '-h', '--version', '-v', undefined].includes(command)
 ) {

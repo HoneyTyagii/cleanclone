@@ -1,8 +1,23 @@
 # CleanClone
 
-CleanClone M1 is a Linux CLI for testing isolation with a built-in synthetic workload. It accepts no repository targets. The doctor command emits JSON and keeps project execution blocked.
+CleanClone is a Linux CLI for checking Node.js setup instructions. The M2 scanner reads a local directory or public GitHub repository. The M1 doctor runs only its built-in synthetic controls.
 
-## Local setup
+## Static analysis
+
+Use Node.js 24 and npm 11. Install CleanClone's own dependencies from this checkout with `npm ci --ignore-scripts --no-audit --no-fund`. Run the scanner from the checkout.
+
+```sh
+node src/cli.js scan examples/already-correct
+node src/cli.js scan examples/bad-health --json
+node src/cli.js scan examples/stale-script --target-node 22 --target-npm 11
+node src/cli.js scan https://github.com/octocat/Hello-World --ref master
+```
+
+Each scan writes a private JSON report outside the input and prints its location on stderr. Use `--out ../new-report` to select a fresh directory with an existing parent. Use `--json` for machine-readable stdout. Exit 0 indicates complete static coverage with warnings at most, 1 confirmed blockers, 2 incomplete coverage and 3 invalid arguments or report failure.
+
+Run `npm test` for the unit, fixture and mocked GitHub tests. See [M2 scope and results](docs/m2-analysis.md) for supported inputs, limits and interpretation.
+
+## M1 local setup
 
 Use Node.js 24, npm 11 and a local rootless Podman engine with cgroup v2, CPU, memory and PID delegation, seccomp and util-linux flock. The image helper uses GNU tar, Bash, ldd and the system Node and npm installations under /usr/bin. Run from the checkout.
 

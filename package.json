@@ -15,6 +15,11 @@
     "test:integration": "node --test tests/podman.integration.js"
   },
   "dependencies": {
-    "ajv": "8.20.0"
+    "acorn": "8.19.2",
+    "acorn-walk": "8.3.5",
+    "ajv": "8.20.0",
+    "markdown-it": "15.1.0",
+    "semver": "7.8.6",
+    "tar-stream": "3.3.0"
   }
 }

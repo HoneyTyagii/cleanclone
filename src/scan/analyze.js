@@ -1,0 +1,578 @@
+import semver from 'semver'
+import MarkdownIt from 'markdown-it'
+import { isDeepStrictEqual } from 'node:util'
+import { inspectSources } from './javascript.js'
+
+const manifest = 'package.json'
+const groups = [
+  'dependencies',
+  'devDependencies',
+  'optionalDependencies',
+  'peerDependencies',
+]
+const object = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
+const strings = (x) =>
+  object(x) && Object.values(x).every((v) => typeof v === 'string')
+const markdown = new MarkdownIt('commonmark')
+
+function instructions(ctx) {
+  const { readme, doc, contract, issue } = ctx
+  if (!readme)
+    return issue(
+      'readme_missing',
+      'documentation',
+      doc,
+      null,
+      'README absent or empty',
+      'Document installation and startup.',
+      true,
+    )
+  const lines = readme.split(/\r?\n/)
+  const commands = contract.commands
+  for (const token of markdown.parse(readme, {})) {
+    if (!token.map || !['fence', 'code_block', 'inline'].includes(token.type))
+      continue
+    const start = token.map[0] + (token.type === 'fence' ? 1 : 0)
+    for (const [i, raw] of token.content.split('\n').entries()) {
+      const line = start + i + 1
+      const text = raw.trim().replace(/^\$\s+/, '')
+      if (text.startsWith('#')) continue
+      const snippets =
+        token.type === 'inline' && text.includes('`')
+          ? [...text.matchAll(/`([^`]+)`/g)]
+              .filter(
+                (m) =>
+                  !/(?:do not|don't|never|avoid)\s+(?:(?:use|run|using|running)\s+)?$/i.test(
+                    text.slice(0, m.index),
+                  ),
+              )
+              .map((m) => m[1])
+          : [text]
+      for (const command of snippets) {
+        const m =
+          /^npm\s+(ci|i|install|start|run(?:-script)?\s+([\w:.-]+))$/.exec(
+            command,
+          )
+        if (/(?:^|[;&|]\s*)(?:cd|pushd|popd)(?:\s|$)/.test(command)) {
+          contract.directory = null
+          issue(
+            'directory_ambiguous',
+            'documentation',
+            doc,
+            line,
+            'Setup changes the working directory',
+            'Scan the directory containing the documented npm package.',
+            true,
+          )
+        } else if (m)
+          commands.push({
+            name: m[2] ?? m[1],
+            phase: m[2] || m[1] === 'start' ? 'launch' : 'install',
+            line,
+          })
+        else if (
+          /^(?:npm|pnpm|yarn|bun|cd|node|npx)\s/.test(command) ||
+          /(?:&&|;)\s*npm\s/.test(command)
+        )
+          issue(
+            'command_ambiguous',
+            'documentation',
+            doc,
+            line,
+            'Unsupported command or shell expression',
+            'Document simple npm steps separately.',
+            true,
+          )
+      }
+    }
+  }
+  for (const phase of ['install', 'launch']) {
+    const steps = commands.filter((c) => c.phase === phase)
+    if (steps.length !== 1)
+      issue(
+        'steps_ambiguous',
+        phase,
+        doc,
+        steps[0]?.line ?? 1,
+        'Expected one documented ' + phase + ' step',
+        'Identify the primary setup sequence.',
+        true,
+      )
+  }
+  if (
+    commands[0]?.phase === 'launch' &&
+    commands.some((c) => c.phase === 'install')
+  )
+    issue(
+      'step_order',
+      'documentation',
+      doc,
+      commands[0].line,
+      'Launch precedes installation',
+      'Confirm the setup order.',
+      true,
+    )
+  for (const [i, line] of lines.entries()) {
+    if (!/\bGET\s+/.test(line)) continue
+    const m =
+      /GET http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})(\/[\w./-]*).*?HTTP (\d{3}).*?`(\{[^`]+\})`/.exec(
+        line,
+      )
+    let expected
+    if (m) {
+      try {
+        expected = JSON.parse(m[4])
+      } catch {}
+    }
+    if (
+      contract.path ||
+      !m ||
+      +m[1] > 65535 ||
+      !object(expected) ||
+      !Object.entries(expected).every(
+        ([k, v]) => /^\w{1,50}$/.test(k) && typeof v === 'boolean',
+      )
+    ) {
+      delete contract.path
+      issue(
+        'health_ambiguous',
+        'readiness',
+        doc,
+        i + 1,
+        'Ambiguous GET expectation',
+        'Specify one loopback URL, status and boolean JSON object.',
+        true,
+      )
+      break
+    }
+    Object.assign(contract, {
+      port: +m[1],
+      path: m[2],
+      status: +m[3],
+      expected,
+      line: i + 1,
+    })
+  }
+}
+
+function environment(ctx, pkg, target) {
+  const { issue, files, readme, doc, contract } = ctx
+  contract.requirements = []
+  // A common witness must satisfy every declaration, including disjunctions.
+  const constraints = { node: [], npm: [] }
+  function compare(tool, range, path, line) {
+    const valid =
+      typeof range === 'string' &&
+      range.trim() &&
+      range.length < 200 &&
+      semver.validRange(range)
+    let result = 'unknown'
+    if (valid && target[tool]) {
+      const ranges = constraints[tool]
+      if (!ranges.length) ranges.push(new semver.Range(target[tool]))
+      ranges.push(new semver.Range(valid))
+      const candidates = ranges.flatMap((r) =>
+        r.set.map((set) =>
+          semver.minVersion(set.map((c) => c.value).join(' ')),
+        ),
+      )
+      result = candidates.some((v) => v && ranges.every((r) => r.test(v)))
+        ? 'match'
+        : 'conflict'
+      if (result === 'conflict') ranges.pop()
+    }
+    contract.requirements.push({
+      tool,
+      path,
+      line,
+      range: valid || null,
+      result,
+    })
+    if (result !== 'match')
+      issue(
+        tool + '_' + result,
+        'environment',
+        path,
+        line,
+        tool +
+          ' target ' +
+          (target[tool] ?? 'unknown') +
+          ': ' +
+          result +
+          ' with ' +
+          (valid || 'an unrecognized version') +
+          ' against ' +
+          constraints[tool].map((r) => r.raw).join(' and '),
+        'Compare the target with the declared version range.',
+        result === 'unknown',
+      )
+  }
+  for (const tool of ['node', 'npm'])
+    if (pkg.engines?.[tool] !== undefined)
+      compare(tool, pkg.engines[tool], manifest, ctx.line(manifest, tool))
+  if (pkg.packageManager !== undefined) {
+    if (
+      typeof pkg.packageManager === 'string' &&
+      pkg.packageManager.startsWith('npm@')
+    )
+      compare(
+        'npm',
+        pkg.packageManager.slice(4),
+        manifest,
+        ctx.line(manifest, 'packageManager'),
+      )
+    else
+      issue(
+        'unsupported_manager',
+        'install',
+        manifest,
+        ctx.line(manifest, 'packageManager'),
+        'Non-npm package manager',
+        'Review the documented toolchain.',
+        true,
+      )
+  }
+  for (const path of ['.nvmrc', '.node-version'])
+    if (files.has(path)) compare('node', files.get(path).trim(), path, 1)
+  // Collect the entire range before asking semver to interpret it. A
+  // dangling comparator or alternative must never validate just the prefix.
+  const term =
+    /\s*(\|\||or\b|[<>~=^]+|-(?=\s)|v?\d+(?:\.(?:\d+|x|\*)){0,2}(?:-[\w-]+(?:\.[\w-]+)*)?(?:\+[\w-]+(?:\.[\w-]+)*)?|\*)/iy
+  for (const [i, line] of readme.split('\n').entries()) {
+    for (const m of line.matchAll(
+      /\b(node(?:\.js)?|npm)\s+(?=(?:[<>~=^]+\s*)?v?\d)/gi,
+    )) {
+      let end = m.index + m[0].length
+      const tokens = []
+      while (tokens.length < 200) {
+        term.lastIndex = end
+        const token = term.exec(line)
+        if (!token) break
+        end = term.lastIndex
+        tokens.push(/^or$/i.test(token[1]) ? '||' : token[1])
+      }
+      const tail = line.slice(end)
+      if (tokens.at(-1) === '||' && /^\s+(higher|newer|later)\b/i.test(tail)) {
+        tokens.pop()
+        tokens.unshift('>=')
+      } else if (tail.startsWith('+')) tokens.unshift('>=')
+      const incomplete =
+        tokens.at(-1) === '||' ||
+        tokens.length === 200 ||
+        tokens.some((t, j) => t === '||' && tokens[j - 1] === '||')
+      compare(
+        m[1].toLowerCase().startsWith('node') ? 'node' : 'npm',
+        incomplete ? null : tokens.join(' '),
+        doc,
+        i + 1,
+      )
+    }
+  }
+  for (const [key, value] of [
+    ['os', target.os],
+    ['cpu', target.arch],
+  ]) {
+    const list = pkg[key]
+    if (
+      Array.isArray(list) &&
+      (list.includes('!' + value) ||
+        (list.some((v) => typeof v === 'string' && !v.startsWith('!')) &&
+          !list.includes(value)))
+    )
+      issue(
+        'platform_conflict',
+        'environment',
+        manifest,
+        ctx.line(manifest, key),
+        'Target excluded by ' + key,
+        'Use a supported platform.',
+      )
+  }
+}
+
+function locks(ctx, pkg) {
+  const { files, issue, contract, json, line } = ctx
+  const paths = ['npm-shrinkwrap.json', 'package-lock.json'].filter((p) =>
+    files.has(p),
+  )
+  const installs = contract.commands.filter((c) => c.phase === 'install')
+  const ci = installs.length === 1 && installs[0].name === 'ci'
+  const severity = ci ? 'blocker' : 'warning'
+  if (!paths.length) {
+    issue(
+      'lock_missing',
+      'install',
+      'package-lock.json',
+      null,
+      'Both npm lockfiles absent',
+      'Review and explicitly approve lock generation before npm ci.',
+      false,
+      ci ? 'blocker' : 'warning',
+    )
+    return
+  }
+  if (paths.length > 1)
+    issue(
+      'competing_locks',
+      'install',
+      paths[0],
+      1,
+      'Shrinkwrap takes precedence',
+      'Select one authoritative lock.',
+      true,
+    )
+  const path = paths[0],
+    lock = json(path)
+  if (!lock) return
+  if (![2, 3].includes(lock.lockfileVersion))
+    return issue(
+      'lock_unsupported',
+      'install',
+      path,
+      line(path, 'lockfileVersion'),
+      'Unknown or legacy lock format',
+      'Review the npm version and lock format.',
+      true,
+    )
+  if (lock.lockfileVersion === 2)
+    issue(
+      'lock_outdated',
+      'install',
+      path,
+      line(path, 'lockfileVersion'),
+      'Legacy v2 metadata',
+      'Review migration to lockfile v3.',
+      false,
+      'warning',
+    )
+  const root = lock.packages?.['']
+  if (!object(lock.packages) || !object(root))
+    return issue(
+      'lock_invalid',
+      'install',
+      path,
+      1,
+      'Missing root package metadata',
+      'Repair the npm lock structure.',
+      true,
+    )
+  for (const key of ['name', 'version', ...groups]) {
+    const fallback = groups.includes(key) ? {} : undefined
+    if (
+      !isDeepStrictEqual(root[key] ?? fallback, pkg[key] ?? fallback) ||
+      (!groups.includes(key) &&
+        lock[key] !== undefined &&
+        lock[key] !== pkg[key])
+    )
+      issue(
+        'lock_inconsistent',
+        'install',
+        path,
+        line(path, key),
+        'Root ' + key + ' differs from package.json',
+        'Reconcile manifest and lock metadata.',
+        false,
+        severity,
+      )
+  }
+  for (const group of ['dependencies', 'devDependencies', 'peerDependencies'])
+    for (const [name, range] of Object.entries(pkg[group] ?? {})) {
+      if (Object.hasOwn(pkg.optionalDependencies ?? {}, name)) continue
+      if (
+        group === 'peerDependencies' &&
+        pkg.peerDependenciesMeta?.[name]?.optional === true
+      )
+        continue
+      const item = lock.packages['node_modules/' + name]
+      if (
+        !item ||
+        (semver.validRange(range) && !semver.satisfies(item.version, range))
+      )
+        issue(
+          'dependency_unlocked',
+          'install',
+          path,
+          line(path, 'packages'),
+          'Missing or incompatible locked version for ' + name,
+          'Review the direct dependency and its locked version.',
+          false,
+          severity,
+        )
+    }
+}
+
+export function analyze({ files, source }, target) {
+  const findings = [],
+    contract = { commands: [], directory: '.' }
+  const doc =
+    [...files.keys()].find((p) => /^readme(?:\.md)?$/i.test(p)) ?? 'README.md'
+  const readme = (files.get(doc) ?? '').replace(
+    /<!--[\s\S]*?(?:-->|$)/g,
+    (comment) => comment.replace(/[^\n]/g, ' '),
+  )
+  function issue(
+    code,
+    phase,
+    path,
+    line,
+    evidence,
+    action,
+    uncertain = false,
+    severity = 'blocker',
+  ) {
+    if (findings.length >= 500) throw Error('finding_limit')
+    const inference = uncertain
+      ? 'Manual review needed for ' + phase
+      : severity === 'blocker'
+        ? 'Expected setup blocker during ' + phase
+        : 'Review recommended for ' + phase
+    findings.push({
+      code,
+      phase,
+      path,
+      line,
+      endLine: line,
+      severity: uncertain ? 'warning' : severity,
+      confidence: uncertain ? 'uncertain' : 'confirmed',
+      evidence,
+      inference,
+      action,
+    })
+  }
+  function line(path, key) {
+    const index = files.get(path).indexOf(JSON.stringify(key))
+    return index < 0 ? 1 : files.get(path).slice(0, index).split('\n').length
+  }
+  function json(path) {
+    try {
+      const data = JSON.parse(files.get(path))
+      if (object(data)) return data
+    } catch {}
+    issue(
+      'invalid_json',
+      'metadata',
+      path,
+      1,
+      'Malformed JSON or invalid root',
+      'Supply a JSON object.',
+      true,
+    )
+  }
+  const ctx = { files, readme, doc, contract, issue, json, line }
+  instructions(ctx)
+  if (!files.has(manifest)) {
+    issue(
+      'unsupported_project',
+      'metadata',
+      manifest,
+      null,
+      'Root package.json absent',
+      'Select a standalone npm package directory.',
+      true,
+    )
+    return { findings, contract }
+  }
+  const pkg = json(manifest)
+  if (!pkg) return { findings, contract }
+  if (
+    pkg.workspaces ||
+    source.paths.some((p) =>
+      /(?:\/package\.json$|^binding\.gyp$|^\.gitmodules$|^pnpm-lock.yaml$|^yarn.lock$)/.test(
+        p,
+      ),
+    )
+  )
+    issue(
+      'unsupported_structure',
+      'metadata',
+      manifest,
+      1,
+      'Workspace, nested package, native build, submodule or alternate lock',
+      'Review a standalone npm package.',
+      true,
+    )
+  if (source.omissions.includes('npm_config'))
+    issue(
+      'excluded_config',
+      'metadata',
+      '.npmrc',
+      null,
+      'Project npm settings excluded',
+      'Review configuration privately.',
+      true,
+    )
+  if (
+    groups.some(
+      (k) =>
+        object(pkg[k]) &&
+        Object.keys(pkg[k]).some(
+          (name) => !/^(?:@[\w.-]+\/)?[\w.-]+$/.test(name) || name.length > 214,
+        ),
+    ) ||
+    [...groups, 'scripts'].some(
+      (k) => pkg[k] !== undefined && !strings(pkg[k]),
+    ) ||
+    (pkg.engines !== undefined && !object(pkg.engines))
+  ) {
+    issue(
+      'manifest_invalid',
+      'metadata',
+      manifest,
+      1,
+      'Invalid scripts, dependencies or engines',
+      'Check manifest field types.',
+      true,
+    )
+    return { findings, contract }
+  }
+  if (contract.directory === null) return { findings, contract }
+  environment(ctx, pkg, target)
+  locks(ctx, pkg)
+  const scripts = pkg.scripts ?? {}
+  const launches = contract.commands.filter((c) => c.phase === 'launch')
+  const fallback = files.has('server.js') && !Object.hasOwn(scripts, 'start')
+  const script = (name) =>
+    Object.hasOwn(scripts, name)
+      ? scripts[name]
+      : name === 'start' && fallback
+        ? 'node server.js'
+        : null
+  for (const c of launches)
+    if (!script(c.name))
+      issue(
+        'script_missing',
+        'launch',
+        doc,
+        c.line,
+        'Undefined script ' + c.name,
+        script('start')
+          ? 'Check npm start against the intended service.'
+          : 'Document a defined script.',
+        launches.length > 1,
+      )
+  const requested = launches[0]?.name ?? 'start'
+  const selected = script(requested) || script('start')
+  contract.launch = !script(requested)
+    ? 'missing'
+    : requested === 'start' && fallback
+      ? 'implicit_server'
+      : 'explicit'
+  if (!selected && launches.length === 1) return { findings, contract }
+  const match = /^node\s+(?:\.\/)?([\w./-]+\.[cm]?js)$/.exec(selected ?? '')
+  if (!match || match[1].startsWith('/') || match[1].split('/').includes('..'))
+    issue(
+      'unsupported_launch',
+      'launch',
+      manifest,
+      line(manifest, 'scripts'),
+      'No direct Node entry could be established',
+      'Review the selected launch command.',
+      true,
+    )
+  else {
+    contract.entry = match[1]
+    const declared = new Set(groups.flatMap((k) => Object.keys(pkg[k] ?? {})))
+    inspectSources(ctx, match[1], declared, pkg.name, pkg.imports)
+  }
+  return { findings, contract }
+}
