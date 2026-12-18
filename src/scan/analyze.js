@@ -115,7 +115,7 @@ function instructions(ctx) {
   for (const [i, line] of lines.entries()) {
     if (!/\bGET\s+/.test(line)) continue
     const m =
-      /GET http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})(\/[\w./-]*).*?HTTP (\d{3}).*?`(\{[^`]+\})`/.exec(
+      /GET http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})(\/[\w./-]*)(?=[\s`]).*?HTTP (\d{3})(?!\d).*?`(\{[^`]+\})`/.exec(
         line,
       )
     let expected

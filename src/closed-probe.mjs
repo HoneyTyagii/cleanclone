@@ -1,12 +1,26 @@
 // Concatenated with probe.mjs. The helper alone writes the reviewed template.
 async function closedTrial() {
-  const { host, port, timeout, minSpan, samples, path, status, body } =
-    policy.contract
+  const repair = !policy
+  if (repair) {
+    if (
+      result.node !== pinned.node ||
+      result.npm !== pinned.npm ||
+      fs.readdirSync('/tmp').length ||
+      fs.readdirSync('.').length
+    )
+      return false
+    fs.writeFileSync('/tmp/ready', '', { flag: 'wx' })
+  }
   const end = performance.now() + 10000
   while (!fs.existsSync('/tmp/approved') && performance.now() < end)
     await wait(20)
-  if (read('/tmp/approved') !== '') return false
+  if (repair) {
+    fs.unlinkSync('/tmp/ready')
+    policy = JSON.parse(read('/tmp/approved'))
+  } else if (read('/tmp/approved') !== '') return false
   fs.unlinkSync('/tmp/approved')
+  const { host, port, timeout, minSpan, samples, path, status, body } =
+    policy.contract
   if (
     host !== '127.0.0.1' ||
     port !== 3210 ||
@@ -37,7 +51,7 @@ async function closedTrial() {
     })
   )
     return false
-  const snapshot = () => {
+  const snapshot = (expected = policy.files) => {
     const entries = fs.readdirSync('.', { withFileTypes: true })
     if (entries.some((e) => !e.isFile() || fs.lstatSync(e.name).nlink !== 1))
       return false
@@ -45,13 +59,32 @@ async function closedTrial() {
       Object.fromEntries(
         entries.map((e) => [e.name, fs.readFileSync(e.name, 'utf8')]),
       ),
-      policy.files,
+      expected,
     )
   }
   for (const [name, bytes] of Object.entries(policy.files))
     fs.writeFileSync(name, bytes, { flag: 'wx' })
   if (!snapshot()) return false
-  const install = launch(policy.install)
+  const pids = () =>
+    fs
+      .readdirSync('/proc')
+      .filter((p) => /^\d+$/.test(p))
+      .map(Number)
+      .filter((p) => p !== process.pid)
+  let errors = ''
+  function capture(child) {
+    child.stderr.on('data', (chunk) => {
+      errors += chunk
+    })
+    return child
+  }
+  function stopped(reason, expected = policy.files) {
+    result.outcome = reason
+    result.emptyTree = pids().length === 0
+    result.intact = snapshot(expected)
+    return result.emptyTree && result.intact
+  }
+  const install = capture(launch(policy.install))
   const timer = setTimeout(() => install.kill('SIGKILL'), 60000)
   try {
     await once(install, 'close')
@@ -59,22 +92,46 @@ async function closedTrial() {
     clearTimeout(timer)
   }
   result.install = install.exitCode
+  if (repair && policy.variant === 'generate')
+    return (
+      result.install === 0 &&
+      stopped('generated', {
+        ...policy.files,
+        'package-lock.json': policy.lock,
+      })
+    )
+  if (
+    repair &&
+    result.install === 1 &&
+    !policy.files['package-lock.json'] &&
+    errors.includes('EUSAGE') &&
+    errors.includes('package-lock.json')
+  )
+    return stopped('lock_missing')
   if (result.install !== 0 || !snapshot()) return false
-  const pids = () =>
-    fs
-      .readdirSync('/proc')
-      .filter((p) => /^\d+$/.test(p))
-      .map(Number)
-      .filter((p) => p !== process.pid)
   if (pids().length) return false
+  errors = ''
   result.listener = false
   const free = net.createServer()
   free.listen(port, host)
   await once(free, 'listening')
   await new Promise((resolve) => free.close(resolve))
   const started = performance.now()
-  const npm = launch(policy.start)
+  const npm = capture(launch(policy.start))
+  if (repair) result.launchAttempted = true
   const done = once(npm, 'close')
+  if (repair && policy.failure) {
+    await done
+    result.startExit = npm.exitCode
+    const marker =
+      policy.failure === 'script_missing'
+        ? 'Missing script: "' + policy.start[2] + '"'
+        : 'ERR_MODULE_NOT_FOUND'
+    delete result.listener
+    return (
+      npm.exitCode === 1 && errors.includes(marker) && stopped(policy.failure)
+    )
+  }
   try {
     const launcher = identity(npm.pid)
     let pid
@@ -107,7 +164,8 @@ async function closedTrial() {
         current.start === service.start &&
         current.parent === shell &&
         exe(pid) === process.execPath &&
-        read('/proc/' + pid + '/cmdline') === 'node\0server.cjs\0' &&
+        read('/proc/' + pid + '/cmdline') ===
+          (repair ? 'node\0app.mjs\0' : 'node\0server.cjs\0') &&
         (shell === npm.pid ||
           (identity(shell).start === shellStart &&
             identity(shell).parent === npm.pid &&
@@ -116,20 +174,31 @@ async function closedTrial() {
     }
     const listener = {}
     result.samples = []
-    for (let i = 0; i < samples; i++) {
+    if (repair) result.responses = []
+    for (let i = 0; result.samples.length < samples; i++) {
       if (i) await wait(510)
-      if (
-        !chain() ||
-        !(await sample(pid, port, listener, policy.contract)) ||
-        !chain()
-      )
+      if (repair && performance.now() - started >= timeout) break
+      if (!chain()) return false
+      if (repair) result.probeAttempted = true
+      if (!(await sample(pid, port, listener, policy.contract)) || !chain())
         return false
-      result.samples.push(Math.floor(performance.now() - started))
+      const elapsed = Math.floor(performance.now() - started)
+      if (repair) {
+        const response = result.responses.at(-1)
+        response.elapsed = elapsed
+        if (response.reason) {
+          result.samples = []
+          continue
+        }
+      }
+      result.samples.push(elapsed)
     }
     if (
       result.samples.at(-1) >= timeout ||
       result.samples.at(-1) - result.samples[0] < minSpan
     )
+      return false
+    if (repair && (!chain() || !owns(pid, port, 0, '0A', listener)))
       return false
     result.listener = true
     process.kill(pid, 'SIGTERM')
@@ -137,6 +206,18 @@ async function closedTrial() {
     result.emptyTree = pids().length === 0
     result.intact = snapshot()
     result.startExit = npm.exitCode
+    if (repair) {
+      result.signal = npm.signalCode
+      result.outcome =
+        result.samples.length === samples
+          ? 'ready'
+          : result.responses.at(-1)?.reason || 'readiness_timeout'
+      return (
+        (npm.signalCode === 'SIGTERM' || npm.exitCode === 143) &&
+        result.emptyTree &&
+        result.intact
+      )
+    }
     return result.startExit === 0 && result.emptyTree && result.intact
   } finally {
     if (npm.exitCode === null && !npm.signalCode) npm.kill()

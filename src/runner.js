@@ -190,7 +190,41 @@ async function recover(engine) {
   return true
 }
 
-export async function diagnose(image, signal, report, expected, mode) {
+// Only a fixed writer and content hash appear in the process list.
+async function transfer(id, input, signal) {
+  const bytes = JSON.stringify(input)
+  const writer = `
+    const fs = require('node:fs')
+    const bytes = fs.readFileSync(0, 'utf8')
+    const hash = require('node:crypto').createHash('sha256').update(JSON.stringify(bytes)).digest('hex')
+    if ('sha256:' + hash !== process.argv[1]) process.exit(1)
+    fs.writeFileSync('/tmp/input', bytes, {flag:'wx'})
+    fs.renameSync('/tmp/input', '/tmp/approved')
+  `
+  const pending = execute(
+    'podman',
+    [
+      '--remote=false',
+      'exec',
+      '-i',
+      id,
+      '/usr/bin/node',
+      '-e',
+      writer,
+      digest(bytes),
+    ],
+    { timeout: 10000, maxBuffer: 256 * 1024, killSignal: 'SIGKILL', signal },
+  )
+  try {
+    pending.child.stdin.on('error', () => {})
+    pending.child.stdin.end(bytes)
+    await pending
+  } catch {
+    throw new Blocked(signal.aborted ? 'cancelled' : 'transfer_failed')
+  }
+}
+
+export async function diagnose(image, signal, report, expected, mode, repair) {
   if (
     process.platform !== 'linux' ||
     process.getuid() === 0 ||
@@ -262,8 +296,7 @@ export async function diagnose(image, signal, report, expected, mode) {
       fs.readFileSync(new URL('./' + name, import.meta.url), 'utf8')
     const selectedFlags = closed ? [...flags, '--hostname=cc-control'] : flags
     const source = closed
-      ? 'const policy=' +
-        JSON.stringify(policy) +
+      ? (repair ? 'let policy' : 'const policy=' + JSON.stringify(policy)) +
         ';const pinned=' +
         JSON.stringify(expectedObservation) +
         ';' +
@@ -291,9 +324,22 @@ export async function diagnose(image, signal, report, expected, mode) {
         flags: invocation,
         ...(closed
           ? {
-              policySpec: policy,
+              policySpec: repair
+                ? { id: 'closed-m3-v1', release: transfer.toString() }
+                : policy,
               builds: Object.fromEntries(
                 [
+                  ...(repair
+                    ? [
+                        'verify.js',
+                        'verify.schema.json',
+                        'repair.js',
+                        'scan/analyze.js',
+                        'scan/javascript.js',
+                        'scan/acquire.js',
+                        '../package-lock.json',
+                      ]
+                    : []),
                   'manifest.js',
                   'closed.js',
                   'hierarchy.js',
@@ -326,7 +372,8 @@ export async function diagnose(image, signal, report, expected, mode) {
       expectedObservation,
     )
     const operation = {
-      kind: closed ? 'closed-m1' : 'synthetic-m1',
+      ...(repair ? { input: repair.input } : {}),
+      kind: repair ? 'verify-m3' : closed ? 'closed-m1' : 'synthetic-m1',
       argv: ['/usr/bin/node', '--input-type=module', '-e', source],
     }
     report.environmentDigest = digest(profile)
@@ -334,11 +381,13 @@ export async function diagnose(image, signal, report, expected, mode) {
     report.image = meta.Digest
     report.profile = profile
     report.runs = []
+    if (repair?.environment && repair.environment !== report.environmentDigest)
+      throw new Inconclusive('environment_drift')
     if (mode === '--plan') throw new Blocked('approval_required')
     if (closed && !expected) throw new Blocked('approval_invalid')
     if (expected && expected !== report.executionDigest)
       throw new Blocked('approval_invalid')
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (repair ? 1 : 2); i++) {
       if (signal.aborted) throw new Blocked('cancelled')
       let current, observedProfile
       if (closed) {
@@ -349,7 +398,8 @@ export async function diagnose(image, signal, report, expected, mode) {
         if (img.Id !== image || img.Digest !== meta.Digest)
           throw new Blocked('unsafe_profile')
         if (digest(current) !== digest(report.host)) {
-          if (i) throw new Inconclusive('environment_drift')
+          if (i || repair?.environment)
+            throw new Inconclusive('environment_drift')
           throw new Blocked('profile_mismatch')
         }
       }
@@ -446,7 +496,22 @@ export async function diagnose(image, signal, report, expected, mode) {
             throw new Blocked('unsafe_profile')
           persist({ ...record, phase: 'running' })
           if (signal.aborted) throw new Blocked('cancelled')
-          await podman(['exec', record.id, ...policy.release])
+          if (repair) {
+            await podman(
+              [
+                'exec',
+                record.id,
+                '/usr/bin/node',
+                '-e',
+                "const t=setInterval(()=>{if(require('node:fs').existsSync('/tmp/ready'))clearInterval(t)},20)",
+              ],
+              { signal, timeout: 9000 },
+            )
+            repair.check()
+            if (executionDigest(profile, operation) !== expected)
+              throw new Blocked('approval_invalid')
+            await transfer(record.id, repair.input, signal)
+          } else await podman(['exec', record.id, ...policy.release])
         }
         const output = await pending
         let run
@@ -487,8 +552,22 @@ export async function diagnose(image, signal, report, expected, mode) {
           if (typeof run.node !== 'string' || typeof run.npm !== 'string')
             throw new Blocked('unsafe_profile')
           if (digest(observed) !== digest(expectedObservation)) {
-            if (i) throw new Inconclusive('environment_drift')
+            if (i || repair?.environment)
+              throw new Inconclusive('environment_drift')
             throw new Blocked('profile_mismatch')
+          }
+          if (repair) {
+            report.observedDigest = digest({
+              ...observedProfile,
+              limits: observed.limits,
+              expectedObservation: observed,
+            })
+            run.observedDigest = report.observedDigest
+            if (run.observedDigest !== report.environmentDigest)
+              throw new Blocked('profile_mismatch')
+            if (run.isolated !== true || run.intact !== true || run.emptyTree !== true)
+              throw new Blocked('lifecycle_unproven')
+            return
           }
           if (
             run.install !== 0 ||

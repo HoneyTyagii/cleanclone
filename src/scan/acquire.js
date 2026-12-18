@@ -82,7 +82,7 @@ function collect() {
   return { admit, files, finish }
 }
 
-export function local(directory) {
+export function local(directory, closed = false) {
   const root = resolve(directory)
   if (fs.realpathSync(root) !== root) reject()
   const snapshot = collect()
@@ -135,6 +135,7 @@ export function local(directory) {
         try {
           for (let entry; (entry = dir.readSync());) {
             const child = name ? name + '/' + entry.name : entry.name
+            if (closed && (entry.isDirectory() || excludedPath(child))) reject()
             if (recheck ? excludedPath(child) : !snapshot.admit(child, 0))
               continue
             if (!entry.isFile() && !entry.isDirectory()) reject()
@@ -148,6 +149,7 @@ export function local(directory) {
         const size = Number(before.size)
         if (size > maxFile || (total += size) > 100 * MiB)
           reject('snapshot_limit')
+        if (closed && (size > 4096 || before.mode & 0o111n)) reject()
         const data = Buffer.alloc(size)
         let offset = 0
         while (offset < size) {
@@ -155,6 +157,8 @@ export function local(directory) {
           if (!n) reject('snapshot_changed')
           offset += n
         }
+        if (closed && data.subarray(0, 3).equals(Buffer.from([239, 187, 191])))
+          reject()
         snapshot.files.set(name, { data, mode: Number(before.mode) })
       }
       if (fs.fstatSync(fd, { bigint: true }).ctimeNs !== before.ctimeNs)

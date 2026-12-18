@@ -62,3 +62,17 @@ node src/cli.js doctor --image "$probe_image" --approve "$reviewed_digest"
 ```
 
 Exit 0 with `feasible` means two successful synthetic trials with confirmed cleanup. It grants no permission to run any project. Exit 1 indicates a failed diagnostic, 2 means blocked or inconclusive and 3 means invalid usage or internal failure. See [M1 results](docs/m1-feasibility.md) and the [approved gates](docs/implementation-plan.md#m1-isolation-acceptance).
+
+## Local repair verification
+
+Use the reviewed image above and a trusted local service matching the [M3 profile](docs/m3-verification.md). The CLI prints one JSON report per invocation. Review the source, image, worker controls, planned commands and GET contract. Each approval value includes its `sha256:` prefix.
+
+```sh
+node src/cli.js verify examples/stale-script --image "$probe_image" --plan
+node src/cli.js verify examples/stale-script --image "$probe_image" --trust "$baseline"
+node src/cli.js verify examples/stale-script --image "$probe_image" --trust "$baseline" --approve "$candidate"
+```
+
+Set `baseline` from the reviewed `plans.baseline.executionDigest`. Inspect the reproduced failure and `candidate.diff` before setting `candidate` from `plans.candidate.executionDigest`. Print the unified diff from a saved private report with `jq -r '.candidate.diff' report.json`. Keep reports outside the input directory. Missing locks need an additional approval described in the M3 guide.
+
+Run `npm test` and then `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration`. Integration tests serialize both suites and authorize only trusted controls and reviewed fixture inputs, including a temporary HTTP 204 variant.

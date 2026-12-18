@@ -1,6 +1,6 @@
 # Technical decisions
 
-> [M1 amendment](m1-amendment.md) applies only to the closed synthetic lifecycle control. General project execution remains blocked.
+> The [M1 amendment](m1-amendment.md) covers the synthetic control. The [M3 amendment](m3-verification.md) allows normal npm lifecycle execution for a second closed local template with operation-specific approvals. General project execution remains blocked.
 
 Proposed for the 7 January 2027 MVP. Each choice prioritizes reproducible evidence, a small operational footprint and the five [fixture outcomes](validation-workflow.md).
 

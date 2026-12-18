@@ -1,0 +1,178 @@
+{
+  "title": "CleanClone verified execution",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "mode",
+    "verdict",
+    "exitCode",
+    "reason",
+    "coverage",
+    "cleanup",
+    "source",
+    "environmentDigest",
+    "image",
+    "candidate",
+    "plans",
+    "comparison",
+    "runs",
+    "contract",
+    "findings",
+    "target",
+    "worker"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "mode": { "const": "verify" },
+    "verdict": { "const": "verified" },
+    "exitCode": { "const": 0 },
+    "reason": { "enum": ["unchanged_verified", "repair_verified"] },
+    "coverage": { "const": "complete" },
+    "cleanup": { "const": "confirmed" },
+    "environmentDigest": { "$ref": "#/definitions/hash" },
+    "image": { "$ref": "#/definitions/hash" },
+    "source": {
+      "type": "object",
+      "required": ["kind", "digest"],
+      "properties": {
+        "kind": { "const": "local" },
+        "digest": { "$ref": "#/definitions/hash" }
+      }
+    },
+    "candidate": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["corrects", "patchDigest", "diff"],
+          "properties": {
+            "corrects": { "enum": ["script_missing", "lock_missing"] },
+            "patchDigest": { "$ref": "#/definitions/hash" },
+            "diff": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "comparison": {
+      "type": "object",
+      "required": ["baseline", "repeats"],
+      "properties": { "repeats": { "const": ["ready", "ready"] } }
+    },
+    "plans": {
+      "type": "object",
+      "required": ["baseline"],
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "executionDigest",
+          "environmentDigest",
+          "workspaceDigest",
+          "contract",
+          "install",
+          "start"
+        ],
+        "properties": {
+          "executionDigest": { "$ref": "#/definitions/hash" },
+          "environmentDigest": { "$ref": "#/definitions/hash" },
+          "workspaceDigest": { "$ref": "#/definitions/hash" }
+        }
+      }
+    },
+    "findings": { "type": "array" },
+    "target": { "type": "object" },
+    "contract": { "type": "object" },
+    "worker": { "type": "object" },
+    "runs": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 4,
+      "items": { "$ref": "#/definitions/run" }
+    }
+  },
+  "definitions": {
+    "hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "run": {
+      "type": "object",
+      "required": [
+        "id",
+        "variant",
+        "started",
+        "finished",
+        "approval",
+        "executionDigest",
+        "environmentDigest",
+        "observedDigest",
+        "cleanup",
+        "isolated",
+        "intact",
+        "emptyTree",
+        "restricted",
+        "mounts",
+        "loopbackOnly",
+        "egressDenied",
+        "install",
+        "launch",
+        "probe",
+        "outcome",
+        "output",
+        "node",
+        "npm",
+        "limits",
+        "storage"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "variant": { "enum": ["baseline", "generate", "candidate"] },
+        "started": { "type": "string" },
+        "finished": { "type": "string" },
+        "approval": { "$ref": "#/definitions/hash" },
+        "executionDigest": { "$ref": "#/definitions/hash" },
+        "environmentDigest": { "$ref": "#/definitions/hash" },
+        "observedDigest": { "$ref": "#/definitions/hash" },
+        "cleanup": { "const": "confirmed" },
+        "isolated": { "const": true },
+        "intact": { "const": true },
+        "emptyTree": { "const": true },
+        "restricted": { "const": true },
+        "mounts": { "const": true },
+        "loopbackOnly": { "const": true },
+        "egressDenied": { "const": true },
+        "storage": { "const": { "work": true, "temp": true } },
+        "outcome": {
+          "enum": ["ready", "generated", "script_missing", "lock_missing"]
+        },
+        "install": { "enum": [0, 1] },
+        "launch": { "enum": ["SIGTERM", 143, 1, "skipped"] },
+        "probe": { "enum": ["ready", "skipped"] }
+      },
+      "if": { "properties": { "outcome": { "const": "ready" } } },
+      "then": {
+        "required": [
+          "listener",
+          "samples",
+          "responses",
+          "startExit",
+          "signal",
+          "probeAttempted",
+          "launchAttempted"
+        ],
+        "properties": {
+          "listener": { "const": true },
+          "launchAttempted": { "const": true },
+          "probeAttempted": { "const": true },
+          "install": { "const": 0 },
+          "probe": { "const": "ready" },
+          "launch": { "enum": ["SIGTERM", 143] },
+          "samples": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "integer", "minimum": 0, "maximum": 14999 }
+          },
+          "responses": { "type": "array", "minItems": 3 }
+        }
+      },
+      "else": { "properties": { "probe": { "const": "skipped" } } }
+    }
+  }
+}
