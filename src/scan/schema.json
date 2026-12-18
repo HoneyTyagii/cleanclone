@@ -1,0 +1,558 @@
+{
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "mode",
+    "source",
+    "target",
+    "contract",
+    "findings",
+    "candidate",
+    "runs",
+    "coverage",
+    "highestSeverity",
+    "verdict",
+    "reason",
+    "exitCode"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "mode": {
+      "const": "scan"
+    },
+    "source": {
+      "type": "object",
+      "required": ["kind", "directory", "paths", "omissions", "sha", "digest"],
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "enum": ["github", "local"]
+        },
+        "sha": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "digest": {
+          "type": ["string", "null"],
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "directory": {
+          "const": "."
+        },
+        "omissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": ["node", "npm", "os", "arch"],
+      "properties": {
+        "node": {
+          "type": ["string", "null"]
+        },
+        "npm": {
+          "type": ["string", "null"]
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arch": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "phase", "line"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "phase": {
+                "enum": ["install", "launch"]
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "environment": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "directory": {
+          "enum": [".", null]
+        },
+        "entry": {
+          "type": "string",
+          "minLength": 1
+        },
+        "launch": {
+          "enum": ["missing", "implicit_server", "explicit"]
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["tool", "path", "line", "range", "result"],
+            "properties": {
+              "tool": {
+                "enum": ["node", "npm"]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "range": {
+                "type": ["string", "null"]
+              },
+              "result": {
+                "enum": ["match", "conflict", "unknown"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "phase",
+          "path",
+          "line",
+          "endLine",
+          "confidence",
+          "severity",
+          "action",
+          "evidence",
+          "inference"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z_]+$"
+          },
+          "confidence": {
+            "enum": ["confirmed", "uncertain"]
+          },
+          "severity": {
+            "enum": ["blocker", "warning"]
+          },
+          "line": {
+            "type": ["integer", "null"],
+            "minimum": 1
+          },
+          "path": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inference": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endLine": {
+            "type": ["integer", "null"],
+            "minimum": 1
+          }
+        },
+        "if": {
+          "properties": {
+            "confidence": {
+              "const": "uncertain"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "severity": {
+              "const": "warning"
+            }
+          }
+        }
+      }
+    },
+    "candidate": {
+      "type": "null"
+    },
+    "runs": {
+      "type": "array",
+      "maxItems": 0
+    },
+    "coverage": {
+      "enum": ["complete", "incomplete"]
+    },
+    "highestSeverity": {
+      "enum": ["none", "warning", "blocker"]
+    },
+    "verdict": {
+      "enum": ["incomplete", "findings", "complete"]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "exitCode": {
+      "enum": [0, 1, 2]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "findings": {
+            "type": "array",
+            "contains": {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "const": "blocker"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "highestSeverity": {
+            "const": "blocker"
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "findings": {
+              "const": []
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "highestSeverity": {
+              "const": "none"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "highestSeverity": {
+              "const": "warning"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "findings": {
+            "type": "array",
+            "contains": {
+              "type": "object",
+              "properties": {
+                "confidence": {
+                  "const": "uncertain"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exitCode": {
+            "const": 2
+          },
+          "coverage": {
+            "const": "incomplete"
+          },
+          "verdict": {
+            "const": "incomplete"
+          }
+        },
+        "anyOf": [
+            { "properties": { "reason": { "const": "review_required" } } },
+            {
+              "properties": {
+                "reason": { "const": "snapshot_limit" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "snapshot_limit" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "unsafe_snapshot" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "unsafe_snapshot" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "snapshot_changed" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "snapshot_changed" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "archive_incomplete" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "archive_incomplete" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "github_access_or_rate_limit" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "github_access_or_rate_limit" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "github_download_failed" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "github_download_failed" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "invalid_encoding" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "invalid_encoding" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "invalid_ref" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "invalid_ref" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "invalid_revision" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "invalid_revision" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "invalid_arguments" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "invalid_arguments" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "revision_mismatch" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "revision_mismatch" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "unsafe_redirect" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "unsafe_redirect" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "acquisition_failed" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "acquisition_failed" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "analysis_failed" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "analysis_failed" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "scan_timeout" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "scan_timeout" } } } }
+              }
+            },
+            {
+              "properties": {
+                "reason": { "const": "worker_failed" },
+                "findings": { "type": "array", "contains": { "type": "object", "properties": { "code": { "const": "worker_failed" } } } }
+              }
+            }
+        ]
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "findings": {
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "severity": {
+                    "const": "blocker"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "exitCode": {
+              "const": 1
+            },
+            "coverage": {
+              "const": "complete"
+            },
+            "verdict": {
+              "const": "findings"
+            },
+            "reason": {
+              "const": "blockers_found"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "exitCode": {
+              "const": 0
+            },
+            "coverage": {
+              "const": "complete"
+            },
+            "verdict": {
+              "const": "complete"
+            },
+            "reason": {
+              "const": "scan_complete"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "coverage": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "digest": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "github"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "sha": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repository": {
+                  "type": "string"
+                }
+              },
+              "required": ["repository"],
+              "type": "object"
+            }
+          },
+          "contract": {
+            "type": "object",
+            "required": ["commands", "directory"],
+            "properties": {
+              "directory": { "const": "." },
+              "commands": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": { "const": "install" },
+                      "name": { "enum": ["i", "install", "ci"] }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": { "phase": { "const": "launch" } }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
