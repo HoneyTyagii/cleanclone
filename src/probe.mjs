@@ -163,6 +163,29 @@ async function sample(pid, port, listener, contract) {
       if (data.length > 65536) return false
     }
     const boundary = data.indexOf('\r\n\r\n')
+    if (result.responses) {
+      if (boundary < 0 || !owns(pid, port, 0, '0A', listener)) return false
+      const status = Number(/^HTTP\/1\.1 (\d{3}) /.exec(data)?.[1])
+      if (status < 200 || status > 599 || !Number.isInteger(status)) return false
+      // A non-matching status is conclusive even for an empty 204 response.
+      const response = { status, attributed: true, reason: 'status_mismatch' }
+      const chunk = /^([a-f0-9]+)\r\n([^\r\n]+)\r\n0\r\n\r\n$/i.exec(
+        data.slice(boundary + 4),
+      )
+      if (chunk && parseInt(chunk[1], 16) === Buffer.byteLength(chunk[2])) {
+        try {
+          const body = JSON.parse(chunk[2])
+          if (typeof body?.ok === 'boolean' && Object.keys(body).length === 1)
+            response.body = body
+        } catch {
+          // Unknown bodies are omitted from the report.
+        }
+      }
+      if (status === contract.status)
+        response.reason = JSON.stringify(response.body) === contract.body ? null : 'body_mismatch'
+      result.responses.push(response)
+      return true
+    }
     if (
       boundary < 0 ||
       !data.startsWith('HTTP/1.1 ' + contract.status + ' ') ||

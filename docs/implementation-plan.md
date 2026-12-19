@@ -1,6 +1,6 @@
 # Implementation plan
 
-> [M1 amendment](m1-amendment.md) applies only to the closed synthetic lifecycle control. General project execution remains blocked.
+> The [M1 amendment](m1-amendment.md) covers the synthetic control. The [M3 amendment](m3-verification.md) allows normal npm lifecycle execution for a second closed local template with operation-specific approvals. General project execution remains blocked.
 
 Target a release candidate by 5 January and a release decision by **7 January 2027**, ahead of the 8 January deadline. Dates use India Standard Time. Assume one primary contributor and access to a Linux host with delegated cgroup v2. All gates are prospective. Stage 2 produces design documents only.
 
