@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "mode": "verify",
+  "reason": "manual_review_required",
+  "verdict": "failed",
+  "exitCode": 1,
+  "cleanup": "confirmed",
+  "coverage": "complete",
+  "highestSeverity": "blocker",
+  "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+  "image": "sha256:4f14a6ef5e249fa0310c621d6068843e13b3e400b11b6dd65fc434f35382f761",
+  "findings": [
+    {
+      "code": "undeclared_dependency",
+      "path": "app.mjs",
+      "line": 1,
+      "endLine": 1,
+      "evidence": "Undeclared package cc-demo-absent-module",
+      "inference": "Expected setup blocker during module",
+      "action": "Confirm the package identity and declare a reviewed version.",
+      "confidence": "confirmed",
+      "severity": "blocker",
+      "phase": "module"
+    }
+  ],
+  "runs": [
+    {
+      "id": "e8137ecd-fed4-4e3e-84e7-3d28cb2318a5",
+      "variant": "baseline",
+      "started": "2026-12-19T05:09:42.453Z",
+      "finished": "2026-12-19T05:09:43.818Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:7d6baf836f1a260771592707e0075962a1c0361927a7f7e6a01e11c594a64cc6",
+      "executionDigest": "sha256:7d6baf836f1a260771592707e0075962a1c0361927a7f7e6a01e11c594a64cc6",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "install": 0,
+      "launch": 1,
+      "probe": "skipped",
+      "launchAttempted": true,
+      "startExit": 1,
+      "outcome": "undeclared_dependency",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 73,
+        "stderr": 1006
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      }
+    }
+  ],
+  "source": {
+    "kind": "local",
+    "sha": null,
+    "digest": "sha256:3f9c6c26732b15ef235ae82d1ddd7c42678afd909c000c3bc080859174eee274",
+    "directory": ".",
+    "paths": [
+      "README.md",
+      "app.mjs",
+      "package-lock.json",
+      "package.json"
+    ],
+    "omissions": []
+  },
+  "target": {
+    "node": "24.22.3",
+    "npm": "11.19.1",
+    "os": "linux",
+    "arch": "x64"
+  },
+  "contract": {
+    "directory": ".",
+    "port": 3210,
+    "path": "/health",
+    "status": 200,
+    "line": 10,
+    "launch": "explicit",
+    "defaultPort": 3210,
+    "entry": "app.mjs",
+    "commands": [
+      {
+        "name": "ci",
+        "phase": "install",
+        "line": 6
+      },
+      {
+        "name": "start",
+        "phase": "launch",
+        "line": 7
+      }
+    ],
+    "expected": {
+      "ok": true
+    }
+  },
+  "candidate": null,
+  "worker": {
+    "host": {
+      "rootless": true,
+      "security": {
+        "selinux": "enforcing"
+      }
+    }
+  },
+  "plans": {
+    "baseline": {
+      "workspaceDigest": "sha256:726927a0c6b6d516a0337e494c8586ee49f0f8efd008ddf1470c53e05e8cdb94",
+      "executionDigest": "sha256:7d6baf836f1a260771592707e0075962a1c0361927a7f7e6a01e11c594a64cc6",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "contract": {
+        "path": "/health",
+        "port": 3210,
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "host": "127.0.0.1",
+        "samples": 3,
+        "minSpan": 1000,
+        "timeout": 15000
+      },
+      "install": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "start": [
+        "npm",
+        "start",
+        "--offline"
+      ]
+    }
+  },
+  "comparison": {
+    "baseline": "undeclared_dependency",
+    "repeats": []
+  }
+}

@@ -85,7 +85,7 @@ test('invalid approval creates no runs', () => {
   empty()
 })
 for (const [name, [, reason, exit]] of Object.entries(inputs)) {
-  test('closed local workflow for ' + name, () => {
+  test('closed local workflow for ' + name, async () => {
     const grants = plan(name)
     let report = invoke(name, grants)
     if (name === 'missing-lock') {
@@ -125,6 +125,21 @@ for (const [name, [, reason, exit]] of Object.entries(inputs)) {
     } else assert.equal(report.candidate, null)
     assert.equal(report.reason, reason, JSON.stringify(report))
     assert.equal(report.exitCode, exit)
+    const { parseReport, checkPatch } = await import('../src/dashboard/data.js')
+    const { validators } = await import('../src/dashboard/render.js')
+    const portable = parseReport(JSON.stringify(report), validators)
+    await checkPatch(portable)
+    assert.equal(portable.verdict, report.verdict)
+    assert.deepEqual(
+      parseReport(JSON.stringify(portable), validators),
+      portable,
+    )
+    if (exit === 0 && report.candidate) {
+      const changed = structuredClone(portable)
+      changed.plans.candidate.workspaceDigest = digest('changed')
+      assert.equal(verifiedEvidence(changed), false)
+      assert.throws(() => parseReport(JSON.stringify(changed), validators))
+    }
     const runs = report.runs
     assert.equal(new Set(runs.map((r) => r.id)).size, runs.length)
     for (const r of runs) {
@@ -289,5 +304,70 @@ test('review: only a complete consistent success report validates', () => {
     const altered = structuredClone(r)
     mutate(altered)
     assert.equal(verifiedEvidence(altered), false, String(mutate))
+  }
+})
+
+test('review: genuine doctor span checked before reporting', (t) => {
+  const root = fs.mkdtempSync(join(tmpdir(), 'cc-m4-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const cli = (...args) =>
+    spawnSync(process.execPath, ['src/cli.js', ...args], { encoding: 'utf8' })
+  const grant = JSON.parse(
+    cli('doctor', '--image', image, '--plan').stdout,
+  ).executionDigest
+  const doctor = JSON.parse(
+    cli('doctor', '--image', image, '--approve', grant).stdout,
+  )
+  assert.equal(doctor.verdict, 'feasible')
+  const render = (name, r) => {
+    const file = join(root, name + '.json')
+    fs.writeFileSync(file, JSON.stringify(r))
+    return cli('report', file).status
+  }
+  assert.equal(render('doctor', doctor), 0)
+  doctor.runs[0].samples = [1, 2, 3]
+  assert.equal(render('invalid', doctor), 3)
+})
+test('review: genuine M3 CRLF plan renders', (t) => {
+  const root = fs.mkdtempSync(join(tmpdir(), 'cc-crlf-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  fs.cpSync('examples/stale-script', root, { recursive: true })
+  const file = join(root, 'README.md')
+  const health = fs
+    .readFileSync(file, 'utf8')
+    .split('\n')
+    .find((l) => l.includes('GET'))
+  fs.writeFileSync(
+    file,
+    [health, '', '~~~sh', 'npm ci', 'npm run dev', '~~~'].join('\r\n'),
+  )
+  const cli = (...args) =>
+    spawnSync(process.execPath, ['src/cli.js', ...args], { encoding: 'utf8' })
+  const r = JSON.parse(cli('verify', root, '--image', image, '--plan').stdout)
+  assert.equal(r.reason, 'approval_required')
+  const json = join(root, 'report.json')
+  fs.writeFileSync(json, JSON.stringify(r))
+  assert.equal(cli('report', json).status, 0)
+  const html = fs.readFileSync(join(root, 'report.html'), 'utf8')
+  const data = JSON.parse(html.match(/id="data">([^<]+)/)[1])
+  assert.equal(data.records.Report.candidate.diff, r.candidate.diff)
+})
+
+test('final review binds source and workspace hashes even when plan and run grants agree', () => {
+  const report = invoke('already-correct', plan('already-correct'))
+  assert.ok(verifiedEvidence(report))
+  for (const change of [
+    (r) => (r.source.digest = digest('other')),
+    (r) => (r.plans.baseline.workspaceDigest = digest('other')),
+    (r) => delete r.plans.baseline.argvDigest,
+    (r) => {
+      const grant = digest('other')
+      r.plans.baseline.executionDigest = grant
+      for (const run of r.runs) run.executionDigest = run.approval = grant
+    },
+  ]) {
+    const r = structuredClone(report)
+    change(r)
+    assert.equal(verifiedEvidence(r), false)
   }
 })

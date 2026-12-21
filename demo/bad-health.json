@@ -1,0 +1,815 @@
+{
+  "schemaVersion": 1,
+  "mode": "verify",
+  "reason": "status_mismatch",
+  "verdict": "failed",
+  "exitCode": 1,
+  "cleanup": "confirmed",
+  "coverage": "complete",
+  "highestSeverity": "blocker",
+  "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+  "image": "sha256:4f14a6ef5e249fa0310c621d6068843e13b3e400b11b6dd65fc434f35382f761",
+  "findings": [
+    {
+      "code": "script_missing",
+      "path": "README.md",
+      "line": 7,
+      "endLine": 7,
+      "evidence": "Undefined script dev",
+      "inference": "Expected setup blocker during launch",
+      "action": "Check npm start against the intended service.",
+      "confidence": "confirmed",
+      "severity": "blocker",
+      "phase": "launch"
+    },
+    {
+      "code": "health_mismatch",
+      "path": "app.mjs",
+      "line": 10,
+      "endLine": 10,
+      "evidence": "HTTP 503 or JSON conflicts with README line 10",
+      "inference": "Expected setup blocker during readiness",
+      "action": "Align the documented and implemented response.",
+      "confidence": "confirmed",
+      "severity": "blocker",
+      "phase": "readiness"
+    }
+  ],
+  "runs": [
+    {
+      "id": "41d00411-8dc9-4c64-8791-b092ef3ddb21",
+      "variant": "baseline",
+      "started": "2026-12-19T05:09:46.161Z",
+      "finished": "2026-12-19T05:09:47.480Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:25c1324388ba793f17611260806a4e039dea8de378b669dfd1469e5622d58c78",
+      "executionDigest": "sha256:25c1324388ba793f17611260806a4e039dea8de378b669dfd1469e5622d58c78",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "install": 0,
+      "launch": 1,
+      "probe": "skipped",
+      "launchAttempted": true,
+      "startExit": 1,
+      "outcome": "script_missing",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 21,
+        "stderr": 210
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      }
+    },
+    {
+      "id": "989d2807-ae5e-47c4-a628-fba89c1f8b38",
+      "variant": "candidate",
+      "started": "2026-12-19T05:09:47.481Z",
+      "finished": "2026-12-19T05:10:04.102Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:e28ac4cd7056f4c975003636a381f92ff3ab12e7332d34440450c05cbf8ab0f2",
+      "executionDigest": "sha256:e28ac4cd7056f4c975003636a381f92ff3ab12e7332d34440450c05cbf8ab0f2",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "listener": true,
+      "install": 0,
+      "launch": "SIGTERM",
+      "probe": "status_mismatch",
+      "launchAttempted": true,
+      "probeAttempted": true,
+      "startExit": null,
+      "signal": "SIGTERM",
+      "outcome": "status_mismatch",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 84,
+        "stderr": 0
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      },
+      "samples": [],
+      "responses": [
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 180,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 696,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 1213,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 1728,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 2246,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 2767,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 3284,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 3800,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 4317,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 4833,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 5352,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 5871,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 6387,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 6905,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 7421,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 7940,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 8456,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 8974,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 9490,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 10008,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 10524,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 11042,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 11561,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 12077,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 12597,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 13113,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 13629,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 14148,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 14664,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "7ad7f4dc-a84b-4c92-a05e-f270ac74315a",
+      "variant": "candidate",
+      "started": "2026-12-19T05:10:04.104Z",
+      "finished": "2026-12-19T05:10:20.631Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:e28ac4cd7056f4c975003636a381f92ff3ab12e7332d34440450c05cbf8ab0f2",
+      "executionDigest": "sha256:e28ac4cd7056f4c975003636a381f92ff3ab12e7332d34440450c05cbf8ab0f2",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "listener": true,
+      "install": 0,
+      "launch": "SIGTERM",
+      "probe": "status_mismatch",
+      "launchAttempted": true,
+      "probeAttempted": true,
+      "startExit": null,
+      "signal": "SIGTERM",
+      "outcome": "status_mismatch",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 84,
+        "stderr": 0
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      },
+      "samples": [],
+      "responses": [
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 179,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 699,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 1216,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 1732,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 2251,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 2766,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 3282,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 3800,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 4318,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 4835,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 5351,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 5866,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 6385,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 6905,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 7421,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 7939,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 8455,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 8973,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 9491,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 10009,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 10525,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 11043,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 11559,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 12077,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 12593,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 13112,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 13628,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 14146,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        },
+        {
+          "status": 503,
+          "reason": "status_mismatch",
+          "elapsed": 14665,
+          "attributed": true,
+          "body": {
+            "ok": false
+          }
+        }
+      ]
+    }
+  ],
+  "source": {
+    "kind": "local",
+    "sha": null,
+    "digest": "sha256:dc84c43251f8ed738e569617ca710aa9a4e27331a97648f04cacd836e675daf8",
+    "directory": ".",
+    "paths": [
+      "README.md",
+      "app.mjs",
+      "package-lock.json",
+      "package.json"
+    ],
+    "omissions": []
+  },
+  "target": {
+    "node": "24.22.3",
+    "npm": "11.19.1",
+    "os": "linux",
+    "arch": "x64"
+  },
+  "contract": {
+    "directory": ".",
+    "port": 3210,
+    "path": "/health",
+    "status": 200,
+    "line": 10,
+    "launch": "missing",
+    "defaultPort": 3210,
+    "entry": "app.mjs",
+    "commands": [
+      {
+        "name": "ci",
+        "phase": "install",
+        "line": 6
+      },
+      {
+        "name": "dev",
+        "phase": "launch",
+        "line": 7
+      }
+    ],
+    "expected": {
+      "ok": true
+    }
+  },
+  "candidate": {
+    "patchDigest": "sha256:fe24d24a06464934eb11b6432989736c3179b49105254c8c12ce2f1a67de7765",
+    "corrects": "script_missing",
+    "diff": "--- a/README.md\n+++ b/README.md\n@@ -6,3 +6,3 @@\n npm ci\n-npm run dev\n+npm start\n ```\n"
+  },
+  "worker": {
+    "host": {
+      "rootless": true,
+      "security": {
+        "selinux": "enforcing"
+      }
+    }
+  },
+  "plans": {
+    "baseline": {
+      "workspaceDigest": "sha256:a2f4d6463f6ab2202cefbeba4f0fbabce984f36f54cda18d47f6b3b31591a556",
+      "executionDigest": "sha256:25c1324388ba793f17611260806a4e039dea8de378b669dfd1469e5622d58c78",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "contract": {
+        "path": "/health",
+        "port": 3210,
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "host": "127.0.0.1",
+        "samples": 3,
+        "minSpan": 1000,
+        "timeout": 15000
+      },
+      "install": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "start": [
+        "npm",
+        "run",
+        "dev",
+        "--offline"
+      ]
+    },
+    "candidate": {
+      "workspaceDigest": "sha256:354e5699d9af2f9c0e5a9bd236b67adf873cf135fc3a277cd336b742ca0184c8",
+      "executionDigest": "sha256:e28ac4cd7056f4c975003636a381f92ff3ab12e7332d34440450c05cbf8ab0f2",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "contract": {
+        "path": "/health",
+        "port": 3210,
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "host": "127.0.0.1",
+        "samples": 3,
+        "minSpan": 1000,
+        "timeout": 15000
+      },
+      "install": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "start": [
+        "npm",
+        "start",
+        "--offline"
+      ]
+    }
+  },
+  "comparison": {
+    "baseline": "script_missing",
+    "repeats": [
+      "status_mismatch",
+      "status_mismatch"
+    ]
+  }
+}

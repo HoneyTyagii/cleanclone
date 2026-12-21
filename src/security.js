@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, lstatSync } from 'node:fs'
 
-export const seccompPath = '/usr/share/containers/seccomp.json'
+import { seccompPath } from './controls.js'
+export { seccompPath }
 // Reviewed worker policy. Changing the rule set requires explicit review.
 const approved =
   '039d45b328c334bd5fc58f8cc5c5c6d291676982fd260307a103358d1bfc807a'
