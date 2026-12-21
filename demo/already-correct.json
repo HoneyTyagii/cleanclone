@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "mode": "verify",
+  "reason": "unchanged_verified",
+  "verdict": "verified",
+  "exitCode": 0,
+  "cleanup": "confirmed",
+  "coverage": "complete",
+  "highestSeverity": "none",
+  "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+  "image": "sha256:4f14a6ef5e249fa0310c621d6068843e13b3e400b11b6dd65fc434f35382f761",
+  "findings": [],
+  "runs": [
+    {
+      "id": "60a0d264-7e14-466e-86b9-fb805335a1e4",
+      "variant": "baseline",
+      "started": "2026-12-19T05:09:12.539Z",
+      "finished": "2026-12-19T05:09:15.555Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:3de98241304bee5befa98bce080427179d5ed6d19ef232ba2e5afac2d321a5cd",
+      "executionDigest": "sha256:3de98241304bee5befa98bce080427179d5ed6d19ef232ba2e5afac2d321a5cd",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "listener": true,
+      "install": 0,
+      "launch": "SIGTERM",
+      "probe": "ready",
+      "launchAttempted": true,
+      "probeAttempted": true,
+      "startExit": null,
+      "signal": "SIGTERM",
+      "outcome": "ready",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 89,
+        "stderr": 0
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      },
+      "samples": [
+        188,
+        706,
+        1222
+      ],
+      "responses": [
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 188,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 706,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 1222,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cffc6448-a63f-4175-8697-6d6510e72c7d",
+      "variant": "baseline",
+      "started": "2026-12-19T05:09:15.556Z",
+      "finished": "2026-12-19T05:09:18.324Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:3de98241304bee5befa98bce080427179d5ed6d19ef232ba2e5afac2d321a5cd",
+      "executionDigest": "sha256:3de98241304bee5befa98bce080427179d5ed6d19ef232ba2e5afac2d321a5cd",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "listener": true,
+      "install": 0,
+      "launch": "SIGTERM",
+      "probe": "ready",
+      "launchAttempted": true,
+      "probeAttempted": true,
+      "startExit": null,
+      "signal": "SIGTERM",
+      "outcome": "ready",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 89,
+        "stderr": 0
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      },
+      "samples": [
+        177,
+        694,
+        1215
+      ],
+      "responses": [
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 177,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 694,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 1215,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ],
+  "source": {
+    "kind": "local",
+    "sha": null,
+    "digest": "sha256:ea7408c54f2cd90782cd2112a08dd1496d743d02faa501ca8271d9ff25fecd0c",
+    "directory": ".",
+    "paths": [
+      "README.md",
+      "app.mjs",
+      "package-lock.json",
+      "package.json"
+    ],
+    "omissions": []
+  },
+  "target": {
+    "node": "24.22.3",
+    "npm": "11.19.1",
+    "os": "linux",
+    "arch": "x64"
+  },
+  "contract": {
+    "directory": ".",
+    "port": 3210,
+    "path": "/health",
+    "status": 200,
+    "line": 10,
+    "launch": "explicit",
+    "defaultPort": 3210,
+    "entry": "app.mjs",
+    "commands": [
+      {
+        "name": "ci",
+        "phase": "install",
+        "line": 6
+      },
+      {
+        "name": "start",
+        "phase": "launch",
+        "line": 7
+      }
+    ],
+    "expected": {
+      "ok": true
+    }
+  },
+  "candidate": null,
+  "worker": {
+    "host": {
+      "rootless": true,
+      "security": {
+        "selinux": "enforcing"
+      }
+    }
+  },
+  "plans": {
+    "baseline": {
+      "workspaceDigest": "sha256:bd71b21423aee3825867e531aecfc7bb23db43f01ac71ec3b22fcaf71021190f",
+      "executionDigest": "sha256:3de98241304bee5befa98bce080427179d5ed6d19ef232ba2e5afac2d321a5cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "contract": {
+        "path": "/health",
+        "port": 3210,
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "host": "127.0.0.1",
+        "samples": 3,
+        "minSpan": 1000,
+        "timeout": 15000
+      },
+      "install": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "start": [
+        "npm",
+        "start",
+        "--offline"
+      ]
+    }
+  },
+  "comparison": {
+    "baseline": "ready",
+    "repeats": [
+      "ready",
+      "ready"
+    ]
+  }
+}

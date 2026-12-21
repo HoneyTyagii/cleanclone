@@ -1,15 +1,8 @@
 import { seccompPath } from './security.js'
 import { digest } from './manifest.js'
 
-// Independent expectations for the synthetic worker, separate from the CLI flags.
-export const limits = { cpu: 1, memory: 536870912, swap: 0, pids: 128 }
-// Reviewed local scratch runtime. A different toolchain needs a new profile.
-export const expectedObservation = {
-  controls: [true, true, { work: true, temp: true }, true, true],
-  limits,
-  node: 'v24.22.3',
-  npm: '11.19.1',
-}
+import { limits } from './controls.js'
+export { limits, expectedObservation } from './controls.js'
 export function conforms(container, image, argv) {
   const h = container.HostConfig
   const tmp = h.Tmpfs ?? {}

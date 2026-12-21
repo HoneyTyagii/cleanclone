@@ -8,7 +8,7 @@ import { conforms, effective, limits, expectedObservation } from './profile.js'
 import { digest, executionDigest } from './manifest.js'
 
 import { policy, matches, reviewedDigest } from './closed.js'
-import { securityProfile, seccompPath } from './security.js'
+import { securityProfile } from './security.js'
 import { hierarchy } from './hierarchy.js'
 
 export class Inconclusive extends Error {}
@@ -18,35 +18,8 @@ const execute = promisify(execFile)
 const label = 'io.cleanclone.m1'
 const state = join(homedir(), '.cleanclone-m1')
 const journal = join(state, 'owner.json')
-export const flags = [
-  '--pull=never',
-  '--network=none',
-  '--no-hosts',
-  '--http-proxy=false',
-  '--user=1000:1000',
-  '--cap-drop=ALL',
-  '--security-opt=no-new-privileges',
-  '--security-opt=seccomp=' + seccompPath,
-  '--read-only',
-  '--read-only-tmpfs=false',
-  '--image-volume=ignore',
-  '--memory=512m',
-  '--memory-swap=512m',
-  '--cpus=1',
-  '--pids-limit=128',
-  '--tmpfs=/work:rw,size=192m,mode=1777,noexec,nosuid,nodev',
-  '--tmpfs=/tmp:rw,size=32m,mode=1777,noexec,nosuid,nodev',
-  '--timeout=90',
-  '--log-driver=none',
-  '--workdir=/work',
-  '--env=HOME=/tmp',
-  '--env=PATH=/usr/bin:/bin',
-  '--stop-timeout=5',
-  '--no-healthcheck',
-  '--pid=private',
-  '--cgroupns=private',
-  '--entrypoint=/usr/bin/node',
-]
+import { flags } from './controls.js'
+export { flags }
 
 async function podman(args, options = {}) {
   try {
@@ -341,6 +314,10 @@ export async function diagnose(image, signal, report, expected, mode, repair) {
                       ]
                     : []),
                   'manifest.js',
+                  'canonical.js',
+                  'operation.js',
+                  'controls.js',
+                  'evidence.js',
                   'closed.js',
                   'hierarchy.js',
                   'security.js',
@@ -376,6 +353,7 @@ export async function diagnose(image, signal, report, expected, mode, repair) {
       kind: repair ? 'verify-m3' : closed ? 'closed-m1' : 'synthetic-m1',
       argv: ['/usr/bin/node', '--input-type=module', '-e', source],
     }
+    if (repair) report.argvDigest = digest(operation.argv)
     report.environmentDigest = digest(profile)
     report.executionDigest = executionDigest(profile, operation)
     report.image = meta.Digest
@@ -565,7 +543,11 @@ export async function diagnose(image, signal, report, expected, mode, repair) {
             run.observedDigest = report.observedDigest
             if (run.observedDigest !== report.environmentDigest)
               throw new Blocked('profile_mismatch')
-            if (run.isolated !== true || run.intact !== true || run.emptyTree !== true)
+            if (
+              run.isolated !== true ||
+              run.intact !== true ||
+              run.emptyTree !== true
+            )
               throw new Blocked('lifecycle_unproven')
             return
           }

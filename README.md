@@ -65,7 +65,7 @@ Exit 0 with `feasible` means two successful synthetic trials with confirmed clea
 
 ## Local repair verification
 
-Use the reviewed image above and a trusted local service matching the [M3 profile](docs/m3-verification.md). The CLI prints one JSON report per invocation. Review the source, image, worker controls, planned commands and GET contract. Each approval value includes its `sha256:` prefix.
+Use the reviewed image above and a trusted local service matching the [M3 profile](docs/m3-verification.md). The CLI prints one JSON report per invocation. Review the source, image, worker controls, planned commands and GET contract. Each approval value includes its `sha256:` prefix. After upgrading to the dashboard release, regenerate and review plans for the new `verify-m3-v2` approval format.
 
 ```sh
 node src/cli.js verify examples/stale-script --image "$probe_image" --plan
@@ -76,3 +76,18 @@ node src/cli.js verify examples/stale-script --image "$probe_image" --trust "$ba
 Set `baseline` from the reviewed `plans.baseline.executionDigest`. Inspect the reproduced failure and `candidate.diff` before setting `candidate` from `plans.candidate.executionDigest`. Print the unified diff from a saved private report with `jq -r '.candidate.diff' report.json`. Keep reports outside the input directory. Missing locks need an additional approval described in the M3 guide.
 
 Run `npm test` and then `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration`. Integration tests serialize both suites and authorize only trusted controls and reviewed fixture inputs, including a temporary HTTP 204 variant.
+
+## Explore a report offline
+
+With Node 24 and the dependencies installed above, run `npm run build` and open `dist/index.html`. The **Recorded demo** menu switches between five local fixture recordings. Choose **Broken startup** and **Guided demo** to follow the missing script through a one-line repair and two independent attempts.
+
+[Desktop preview](docs/screenshots/m4-desktop.png) · [Tablet](docs/screenshots/m4-tablet.png) · [Mobile](docs/screenshots/m4-mobile.png)
+
+Use **Import JSON** for an existing scan, verification or doctor report. The viewer reads it locally. **Export** saves the selected report as filtered JSON or a single offline HTML file. To render directly from the CLI, use a new output directory and run the commands individually. The sample scan returns exit 1 for a confirmed blocker.
+
+```sh
+node src/cli.js scan examples/stale-script --out ../cleanclone-scan
+node src/cli.js report ../cleanclone-scan/report.json
+```
+
+Open the resulting `report.html` beside the JSON. The renderer refuses to overwrite an existing file. For browser tests, install Chrome or run `npx playwright install chromium`, then run `npm run build` and `npm run test:browser`. See the [dashboard guide](docs/m4-dashboard.md) for privacy, compatibility and measured results.

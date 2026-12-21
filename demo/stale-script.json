@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "mode": "verify",
+  "reason": "repair_verified",
+  "verdict": "verified",
+  "exitCode": 0,
+  "cleanup": "confirmed",
+  "coverage": "complete",
+  "highestSeverity": "blocker",
+  "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+  "image": "sha256:4f14a6ef5e249fa0310c621d6068843e13b3e400b11b6dd65fc434f35382f761",
+  "findings": [
+    {
+      "code": "script_missing",
+      "path": "README.md",
+      "line": 7,
+      "endLine": 7,
+      "evidence": "Undefined script dev",
+      "inference": "Expected setup blocker during launch",
+      "action": "Check npm start against the intended service.",
+      "confidence": "confirmed",
+      "severity": "blocker",
+      "phase": "launch"
+    }
+  ],
+  "runs": [
+    {
+      "id": "f42ed5c3-45e1-4ca7-b7b3-922481d8fe24",
+      "variant": "baseline",
+      "started": "2026-12-19T05:09:20.800Z",
+      "finished": "2026-12-19T05:09:22.480Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:71c13f1869fa54fb50f8237dae6e3d1bf3d9c08f07362599bf10c67f1e24f962",
+      "executionDigest": "sha256:71c13f1869fa54fb50f8237dae6e3d1bf3d9c08f07362599bf10c67f1e24f962",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "install": 0,
+      "launch": 1,
+      "probe": "skipped",
+      "launchAttempted": true,
+      "startExit": 1,
+      "outcome": "script_missing",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 21,
+        "stderr": 210
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      }
+    },
+    {
+      "id": "faf12f96-ae70-46e0-9729-4d4d9e423104",
+      "variant": "candidate",
+      "started": "2026-12-19T05:09:22.482Z",
+      "finished": "2026-12-19T05:09:25.191Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:9e3c9a0355b94ec55eb92fbb792748072cbfd0595312b54b5edbca99aee26f9c",
+      "executionDigest": "sha256:9e3c9a0355b94ec55eb92fbb792748072cbfd0595312b54b5edbca99aee26f9c",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "listener": true,
+      "install": 0,
+      "launch": "SIGTERM",
+      "probe": "ready",
+      "launchAttempted": true,
+      "probeAttempted": true,
+      "startExit": null,
+      "signal": "SIGTERM",
+      "outcome": "ready",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 86,
+        "stderr": 0
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      },
+      "samples": [
+        193,
+        713,
+        1233
+      ],
+      "responses": [
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 193,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 713,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 1233,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "5ee77586-4daa-4f6e-a67c-3a23dcac69ab",
+      "variant": "candidate",
+      "started": "2026-12-19T05:09:25.193Z",
+      "finished": "2026-12-19T05:09:27.980Z",
+      "node": "v24.22.3",
+      "npm": "11.19.1",
+      "approval": "sha256:9e3c9a0355b94ec55eb92fbb792748072cbfd0595312b54b5edbca99aee26f9c",
+      "executionDigest": "sha256:9e3c9a0355b94ec55eb92fbb792748072cbfd0595312b54b5edbca99aee26f9c",
+      "observedDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "isolated": true,
+      "loopbackOnly": true,
+      "egressDenied": true,
+      "restricted": true,
+      "mounts": true,
+      "intact": true,
+      "emptyTree": true,
+      "listener": true,
+      "install": 0,
+      "launch": "SIGTERM",
+      "probe": "ready",
+      "launchAttempted": true,
+      "probeAttempted": true,
+      "startExit": null,
+      "signal": "SIGTERM",
+      "outcome": "ready",
+      "cleanup": "confirmed",
+      "limits": {
+        "cpu": 1,
+        "memory": 536870912,
+        "pids": 128,
+        "swap": 0
+      },
+      "output": {
+        "stdout": 86,
+        "stderr": 0
+      },
+      "storage": {
+        "work": true,
+        "temp": true
+      },
+      "samples": [
+        218,
+        736,
+        1252
+      ],
+      "responses": [
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 218,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 736,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        },
+        {
+          "status": 200,
+          "reason": null,
+          "elapsed": 1252,
+          "attributed": true,
+          "body": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ],
+  "source": {
+    "kind": "local",
+    "sha": null,
+    "digest": "sha256:a566901599d6d8a3f2abb786012cb0b43e024ee9b2000d4ebf412d58bf005fda",
+    "directory": ".",
+    "paths": [
+      "README.md",
+      "app.mjs",
+      "package-lock.json",
+      "package.json"
+    ],
+    "omissions": []
+  },
+  "target": {
+    "node": "24.22.3",
+    "npm": "11.19.1",
+    "os": "linux",
+    "arch": "x64"
+  },
+  "contract": {
+    "directory": ".",
+    "port": 3210,
+    "path": "/health",
+    "status": 200,
+    "line": 10,
+    "launch": "missing",
+    "defaultPort": 3210,
+    "entry": "app.mjs",
+    "commands": [
+      {
+        "name": "ci",
+        "phase": "install",
+        "line": 6
+      },
+      {
+        "name": "dev",
+        "phase": "launch",
+        "line": 7
+      }
+    ],
+    "expected": {
+      "ok": true
+    }
+  },
+  "candidate": {
+    "patchDigest": "sha256:fe24d24a06464934eb11b6432989736c3179b49105254c8c12ce2f1a67de7765",
+    "corrects": "script_missing",
+    "diff": "--- a/README.md\n+++ b/README.md\n@@ -6,3 +6,3 @@\n npm ci\n-npm run dev\n+npm start\n ```\n"
+  },
+  "worker": {
+    "host": {
+      "rootless": true,
+      "security": {
+        "selinux": "enforcing"
+      }
+    }
+  },
+  "plans": {
+    "baseline": {
+      "workspaceDigest": "sha256:1813b798d255102e9213c8600ff9c5ad0456690086449be54289d070fa695bbf",
+      "executionDigest": "sha256:71c13f1869fa54fb50f8237dae6e3d1bf3d9c08f07362599bf10c67f1e24f962",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "contract": {
+        "path": "/health",
+        "port": 3210,
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "host": "127.0.0.1",
+        "samples": 3,
+        "minSpan": 1000,
+        "timeout": 15000
+      },
+      "install": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "start": [
+        "npm",
+        "run",
+        "dev",
+        "--offline"
+      ]
+    },
+    "candidate": {
+      "workspaceDigest": "sha256:c59b97cd3faf3a0f7ce069dcfbc36df9feec2f186a656df27ec2ad405dd85052",
+      "executionDigest": "sha256:9e3c9a0355b94ec55eb92fbb792748072cbfd0595312b54b5edbca99aee26f9c",
+      "environmentDigest": "sha256:570d8186fc888ac70272e32bdaf9a2cc058c8208d214eba5bf3c196c355854cd",
+      "contract": {
+        "path": "/health",
+        "port": 3210,
+        "status": 200,
+        "body": "{\"ok\":true}",
+        "host": "127.0.0.1",
+        "samples": 3,
+        "minSpan": 1000,
+        "timeout": 15000
+      },
+      "install": [
+        "npm",
+        "ci",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "start": [
+        "npm",
+        "start",
+        "--offline"
+      ]
+    }
+  },
+  "comparison": {
+    "baseline": "script_missing",
+    "repeats": [
+      "ready",
+      "ready"
+    ]
+  }
+}

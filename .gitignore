@@ -2,3 +2,5 @@
 /docs/evidence.md
 *.zip
 /node_modules/
+/dist/
+/test-results/
