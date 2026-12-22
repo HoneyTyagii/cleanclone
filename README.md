@@ -91,3 +91,20 @@ node src/cli.js report ../cleanclone-scan/report.json
 ```
 
 Open the resulting `report.html` beside the JSON. The renderer refuses to overwrite an existing file. For browser tests, install Chrome or run `npx playwright install chromium`, then run `npm run build` and `npm run test:browser`. See the [dashboard guide](docs/m4-dashboard.md) for privacy, compatibility and measured results.
+
+## Automated checks
+
+On Linux with Node 24 and npm 11, run these from the repository root. Use a fresh checkout. Keep npm's cache from installation for the warm-cache regression.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check
+npm run coverage
+npm run build
+npm run test:browser
+npm audit --audit-level=high --include=dev
+```
+
+`npm run check` checks JavaScript syntax, the original Git fixture tree and local documentation links. Coverage runs the same unit, CLI, schema, fixture and mocked acquisition suite as `npm test`. Mandatory suites fail on skips, TODOs, empty files or incomplete results. Browser tests need Chrome or Playwright Chromium. Run `npm run test:smoke` separately for a network-dependent, fixed-revision GitHub scan.
+
+These commands do not verify container isolation. Use the [M1 setup](#m1-local-setup) only on a trusted dedicated host after reviewing the checkout. See [M5 automation](docs/m5-testing-automation.md) for the separate grant-based gate, regression matrix and local measurements.

@@ -34,8 +34,7 @@ const inputs = {
     1,
   ],
 }
-function invoke(name, args, fault) {
-  const root = 'examples/' + name
+function invoke(name, args, fault, root = 'examples/' + name) {
   const source = 'sha256:' + inputs[name][0]
   assert.equal(local(root, true).source.digest, source)
   const cmd = [
@@ -59,8 +58,8 @@ function invoke(name, args, fault) {
   assert.equal(local(root, true).source.digest, source)
   return report
 }
-function plan(name) {
-  const report = invoke(name, ['--plan'])
+function plan(name, root) {
+  const report = invoke(name, ['--plan'], undefined, root)
   assert.equal(report.reason, 'approval_required')
   assert.deepEqual(report.runs, [])
   return ['--trust', report.plans.baseline.executionDigest]
@@ -85,11 +84,18 @@ test('invalid approval creates no runs', () => {
   empty()
 })
 for (const [name, [, reason, exit]] of Object.entries(inputs)) {
-  test('closed local workflow for ' + name, async () => {
-    const grants = plan(name)
-    let report = invoke(name, grants)
+  test('closed local workflow for ' + name, async (t) => {
+    const root = fs.mkdtempSync(join(tmpdir(), 'cc-evaluation-'))
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+    fs.cpSync('examples/' + name, root, { recursive: true })
+    const grants = plan(name, root)
+    let report = invoke(name, grants, undefined, root)
     if (name === 'missing-lock') {
+      assert.equal(report.exitCode, 2)
+      assert.equal(report.verdict, 'blocked')
       assert.equal(report.reason, 'generation_unapproved')
+      await assertSummary(report)
+      assert.equal(fs.existsSync(join(root, 'package-lock.json')), false)
       assert.equal(report.candidate, null)
       assert.deepEqual(
         report.runs.map((r) => r.outcome),
@@ -97,7 +103,7 @@ for (const [name, [, reason, exit]] of Object.entries(inputs)) {
       )
       assert.equal(report.runs[0].probe, 'skipped')
       grants.push('--generate', report.plans.generate.executionDigest)
-      report = invoke(name, grants)
+      report = invoke(name, grants, undefined, root)
       assert.equal(report.runs[1].outcome, 'generated')
     }
     if (['missing-lock', 'stale-script', 'bad-health'].includes(name)) {
@@ -112,7 +118,7 @@ for (const [name, [, reason, exit]] of Object.entries(inputs)) {
       )
       const patch = report.candidate.patchDigest
       grants.push('--approve', report.plans.candidate.executionDigest)
-      report = invoke(name, grants)
+      report = invoke(name, grants, undefined, root)
       assert.equal(report.candidate.patchDigest, patch)
       assert.equal(
         report.comparison.baseline,
@@ -125,6 +131,11 @@ for (const [name, [, reason, exit]] of Object.entries(inputs)) {
     } else assert.equal(report.candidate, null)
     assert.equal(report.reason, reason, JSON.stringify(report))
     assert.equal(report.exitCode, exit)
+    await assertSummary(report)
+    if (name === 'bad-health') {
+      assert.equal(report.contract.status, 200)
+      assert.deepEqual(report.contract.expected, { ok: true })
+    }
     const { parseReport, checkPatch } = await import('../src/dashboard/data.js')
     const { validators } = await import('../src/dashboard/render.js')
     const portable = parseReport(JSON.stringify(report), validators)
@@ -172,6 +183,9 @@ for (const [name, [, reason, exit]] of Object.entries(inputs)) {
         name,
         reason,
         exit,
+        verdict: report.verdict,
+        source: report.source.digest,
+        patch: report.candidate?.patchDigest,
         environment: report.environmentDigest,
         runs: runs.map((r) => ({
           id: r.id,
@@ -194,17 +208,24 @@ test('safe drift after the first pass stops the repeat', () => {
   assert.equal(report.verdict, 'inconclusive')
   empty()
 })
-test('persistent removal failure blocks new execution until reconciliation', () => {
+test('persistent removal failure blocks new execution until reconciliation', async () => {
+  const journal = join(homedir(), '.cleanclone-m1', 'owner.json')
   const args = plan('already-correct')
   try {
     for (const count of [1, 0]) {
       const report = invoke('already-correct', args, 'remove')
+      assert.equal(report.exitCode, 2)
+      assert.equal(report.verdict, 'blocked')
       assert.equal(report.reason, 'cleanup_failed')
       assert.equal(report.cleanup, 'uncertain')
+      await assertSummary(report)
+      assert.ok(fs.existsSync(journal))
+      if (count) assert.equal(report.runs[0].outcome, 'ready')
       assert.equal(report.runs.length, count)
     }
   } finally {
     plan('already-correct')
+    assert.ok(!fs.existsSync(journal))
     empty()
   }
 })
@@ -231,7 +252,7 @@ test('another source and operation cannot reuse a baseline grant', () => {
 })
 
 import fs from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, homedir } from 'node:os'
 import { join } from 'node:path'
 test('review: 204 records attempted launch and attributed status mismatch', (t) => {
   const root = fs.mkdtempSync(join(tmpdir(), 'cc-status-'))
@@ -371,3 +392,142 @@ test('final review binds source and workspace hashes even when plan and run gran
     assert.equal(verifiedEvidence(r), false)
   }
 })
+
+for (const [id, fault, reason, count] of [
+  ['R2', 'early-exit', 'service_exited', 1],
+  ['R3', 'wrong-body', 'body_mismatch', 1],
+  ['R4', 'mixed', 'mixed_attempts', 3],
+  ['R6', 'image-drift', 'environment_drift', 1],
+])
+  test(id + ' injected ' + fault + ' cannot verify', async () => {
+    const name = count === 3 ? 'stale-script' : 'already-correct'
+    const grants = plan(name)
+    if (count === 3)
+      grants.push(
+        '--approve',
+        invoke(name, grants).plans.candidate.executionDigest,
+      )
+    const r = invoke(name, grants, fault)
+    assert.equal(r.reason, reason)
+    assert.equal(r.exitCode, ['R2', 'R3'].includes(id) ? 1 : 2)
+    assert.equal(r.verdict, r.exitCode === 1 ? 'failed' : 'inconclusive')
+    assert.equal(r.runs.length, count)
+    assert.ok(r.runs.every((a) => a.cleanup === 'confirmed'))
+    const last = r.runs.at(-1)
+    if (id === 'R2') {
+      assert.equal(last.responses.length, 1)
+      assert.equal(last.responses[0].status, 200)
+      assert.equal(last.startExit, 1)
+    }
+    if (id === 'R3') {
+      assert.ok(last.responses.at(-1).elapsed >= 14000)
+      assert.ok(
+        last.responses.every(
+          (s) => s.status === 200 && s.body.ok === false && s.attributed,
+        ),
+      )
+    }
+    if (id === 'R4')
+      assert.deepEqual(
+        r.runs.map((a) => a.outcome),
+        ['script_missing', 'ready', 'readiness_timeout'],
+      )
+    if (id === 'R6') {
+      assert.equal(last.outcome, 'ready')
+      assert.equal(r.drift.expected, r.environmentDigest)
+      assert.notEqual(r.drift.expected, r.drift.observed)
+    }
+    const portable = await assertSummary(r)
+    if (id === 'R6') assert.deepEqual(portable.drift, r.drift)
+    empty()
+  })
+
+async function assertSummary(report) {
+  const { parseReport } = await import('../src/dashboard/data.js')
+  const { validators, page } = await import('../src/dashboard/render.js')
+  const portable = parseReport(JSON.stringify(report), validators)
+  const html = await page({ Report: portable })
+  assert.ok(
+    html.includes(
+      report.verdict + ' · ' + report.reason + ' · exit ' + report.exitCode,
+    ),
+  )
+  return portable
+}
+
+test('R8 removing a mandatory controller blocks verify before transfer', async () => {
+  const name = 'already-correct'
+  const r = invoke(name, plan(name), 'controller')
+  assert.equal(r.exitCode, 2)
+  assert.equal(r.verdict, 'blocked')
+  assert.equal(r.reason, 'unsafe_profile')
+  assert.deepEqual(r.runs, [])
+  await assertSummary(r)
+  empty()
+})
+
+for (const [id, fault, expected] of [
+  ['R2', 'probe-exit', 'service_exited'],
+  ['R3', 'probe-body', 'body_mismatch'],
+  ['R4', 'probe-timeout', 'mixed_attempts'],
+]) {
+  test(id + ' controlled probe ' + fault, async () => {
+    const name = id === 'R4' ? 'stale-script' : 'already-correct'
+    const execute = (...args) => invoke(name, args, fault)
+    const planned = execute('--plan')
+    assert.equal(planned.reason, 'approval_required')
+    const grants = ['--trust', planned.plans.baseline.executionDigest]
+    if (id === 'R4')
+      grants.push(
+        '--approve',
+        execute(...grants).plans.candidate.executionDigest,
+      )
+    const report = execute(...grants)
+    const last = report.runs.at(-1)
+    assert.equal(
+      report.reason,
+      expected,
+      JSON.stringify({
+        reason: report.reason,
+        error: last.error,
+        exit: last.startExit,
+        signal: last.signal,
+        count: last.responses?.length,
+      }),
+    )
+    assert.equal(report.exitCode, id === 'R4' ? 2 : 1)
+    assert.equal(report.runs.length, id === 'R4' ? 3 : 1)
+    assert.ok(
+      report.runs.every(
+        (r) => r.cleanup === 'confirmed' && r.isolated === true,
+      ),
+    )
+    assert.equal(last.listener, true)
+    assert.ok(
+      last.responses.every((r) => r.attributed === true && r.status === 200),
+    )
+    if (id === 'R3') {
+      assert.ok(last.responses.at(-1).elapsed >= 14000)
+      assert.ok(
+        last.responses.every(
+          (r) => r.body.ok === false && r.reason === 'body_mismatch',
+        ),
+      )
+    } else {
+      assert.equal(last.responses.length, 1)
+      assert.deepEqual(last.responses[0].body, { ok: true })
+      if (id === 'R2')
+        assert.ok(last.startExit > 0 || last.signal === 'SIGKILL')
+      else {
+        assert.deepEqual(report.comparison.repeats, [
+          'ready',
+          'readiness_timeout',
+        ])
+        assert.equal(report.runs[1].executionDigest, last.executionDigest)
+        assert.ok(Date.parse(last.finished) - Date.parse(last.started) >= 15000)
+      }
+    }
+    await assertSummary(report)
+    empty()
+  })
+}

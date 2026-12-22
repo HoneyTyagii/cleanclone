@@ -11,10 +11,13 @@
   },
   "scripts": {
     "start": "node src/cli.js",
-    "test": "node --test tests/*.test.js",
-    "test:integration": "node --test --test-concurrency=1 tests/*.integration.js",
+    "test": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/mandatory.mjs --test-reporter-destination=stderr tests/*.test.js",
+    "test:integration": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/mandatory.mjs --test-reporter-destination=stderr --test-concurrency=1 tests/*.integration.js",
     "build": "node src/dashboard/build.js",
-    "test:browser": "node --test tests/dashboard.browser.js"
+    "test:browser": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/mandatory.mjs --test-reporter-destination=stderr tests/dashboard.browser.js",
+    "check": "node tools/check.mjs",
+    "coverage": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/mandatory.mjs --test-reporter-destination=stderr tests/*.test.js",
+    "test:smoke": "node tools/smoke.mjs"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1",

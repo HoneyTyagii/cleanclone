@@ -47,7 +47,7 @@ function pick(obj, fields) {
 function projectRun(run) {
   const out = pick(
     run,
-    'id variant started finished node npm approval executionDigest observedDigest environmentDigest isolated loopbackOnly egressDenied restricted mounts intact emptyTree listener install launch probe launchAttempted probeAttempted startExit signal outcome cleanup error',
+    'id variant started finished node npm approval executionDigest observedDigest environmentDigest isolated loopbackOnly egressDenied restricted mounts intact emptyTree listener install launch probe launchAttempted probeAttempted probeElapsed startExit signal outcome cleanup error',
   )
   for (const [key, fields] of Object.entries({
     limits: 'cpu memory pids swap',
@@ -195,9 +195,13 @@ export function parseReport(text, validators) {
           ? 'undeclared_dependency'
           : data.reason
       check(
-        ['status_mismatch', 'body_mismatch', 'undeclared_dependency'].includes(
-          expected,
-        ),
+        [
+          'status_mismatch',
+          'body_mismatch',
+          'undeclared_dependency',
+          'service_exited',
+          'readiness_timeout',
+        ].includes(expected),
       )
       check(runs.length && runs.at(-1).outcome === expected)
       if (candidate)
@@ -221,6 +225,18 @@ export function parseReport(text, validators) {
       'code path line endLine evidence inference action confidence severity phase',
     ),
   )
+  if (mode === 'verify' && data.drift) {
+    const { expected, observed } = data.drift
+    check(
+      data.reason === 'environment_drift' &&
+        expected === data.environmentDigest &&
+        observed !== expected &&
+        [expected, observed].every(
+          (v) => typeof v === 'string' && /^sha256:[a-f0-9]{64}$/.test(v),
+        ),
+    )
+    r.drift = { expected, observed }
+  }
   r.runs = runs.map(projectRun)
   if (source)
     check(source.paths.length <= 20000 && source.omissions.length <= 20000)

@@ -1,0 +1,66 @@
+name: CleanClone checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ordinary:
+    name: Static, CLI, reports and offline browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm run coverage
+      - name: Rebuild and compare the standalone report
+        run: |
+          npm run build
+          mv dist/index.html "$RUNNER_TEMP/first.html"
+          npm run build
+          cmp "$RUNNER_TEMP/first.html" dist/index.html
+      - name: Test offline with preinstalled Chrome
+        run: |
+          test -x /usr/bin/google-chrome
+          npm run test:browser
+      - name: Audit runtime and development dependencies
+        run: npm audit --audit-level=high --include=dev
+
+  inventory:
+    name: Hosted capability inventory only
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Report prerequisites without launching containers
+        shell: bash
+        run: |
+          {
+            echo '### Trusted execution BLOCKED on this worker'
+            echo 'No protected policy, approved image or grants. No verification attempted.'
+            if command -v podman >/dev/null; then
+              podman --version
+              podman --remote=false info --format=json | jq -c '{rootless:.host.security.rootless,cgroups:.host.cgroupVersion,controllers:.host.cgroupControllers,seccomp:.host.security.seccompEnabled}' || echo 'Podman info unavailable'
+            else
+              echo 'Podman unavailable'
+            fi
+            if [[ $(cat /sys/fs/selinux/enforce 2>/dev/null || true) != 1 ]]; then
+              echo 'Enforcing SELinux unavailable'
+            fi
+            sha256sum /usr/share/containers/seccomp.json || echo 'Default seccomp file unavailable'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo '::warning::Trusted verification blocked. Inventory only, no isolation tests ran.'
