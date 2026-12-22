@@ -177,7 +177,19 @@ async function closedTrial() {
     if (repair) result.responses = []
     for (let i = 0; result.samples.length < samples; i++) {
       if (i) await wait(510)
-      if (repair && performance.now() - started >= timeout) break
+      if (repair && result.samples.length && (npm.exitCode !== null || npm.signalCode)) {
+        // The previous GET established ownership before and after reading.
+        // Classify only an observed exit with no remaining service or descendants.
+        await done
+        result.startExit = npm.exitCode
+        result.signal = npm.signalCode
+        result.listener = true
+        return stopped('service_exited')
+      }
+      if (repair && performance.now() - started >= timeout) {
+        result.probeElapsed = Math.floor(performance.now() - started)
+        break
+      }
       if (!chain()) return false
       if (repair) result.probeAttempted = true
       if (!(await sample(pid, port, listener, policy.contract)) || !chain())
@@ -195,7 +207,9 @@ async function closedTrial() {
     }
     if (
       result.samples.at(-1) >= timeout ||
-      result.samples.at(-1) - result.samples[0] < minSpan
+      (result.samples.length === samples &&
+        result.samples.at(-1) - result.samples[0] < minSpan) ||
+      (result.samples.length < samples && !(repair && result.probeElapsed >= timeout))
     )
       return false
     if (repair && (!chain() || !owns(pid, port, 0, '0A', listener)))

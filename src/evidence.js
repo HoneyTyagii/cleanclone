@@ -49,6 +49,8 @@ export function validPhases(run, expected, contract) {
       (run.launch === undefined || run.launch === 1) &&
       run.outcome === expected
     )
+  // Failure evidence is never admissible for a required ready phase.
+  const exited = !expected && run.outcome === 'service_exited'
   if (
     run.listener !== true ||
     (run.launch !== undefined && run.launchAttempted !== true) ||
@@ -57,10 +59,11 @@ export function validPhases(run, expected, contract) {
       run.launch !== (run.signal ?? run.startExit)) ||
     (run.probe !== undefined && run.probe !== run.outcome) ||
     !Array.isArray(run.samples) ||
-    !(
-      (run.signal === 'SIGTERM' && run.startExit === null) ||
-      (run.signal === null && run.startExit === 143)
-    ) ||
+    !(exited
+      ? (run.signal === null && [1, 137].includes(run.startExit)) ||
+        (run.signal === 'SIGKILL' && run.startExit === null)
+      : (run.signal === 'SIGTERM' && run.startExit === null) ||
+        (run.signal === null && run.startExit === 143)) ||
     !Array.isArray(run.responses) ||
     !run.responses.length
   )
@@ -89,6 +92,18 @@ export function validPhases(run, expected, contract) {
     )
   )
     return false
+  if (exited || (!expected && run.outcome === 'readiness_timeout'))
+    return (
+      run.launchAttempted === true &&
+      run.probeAttempted === true &&
+      samples.length === responses.length &&
+      samples.length < 3 &&
+      responses.every((r, i) => !r.reason && r.elapsed === samples[i]) &&
+      (exited ||
+        samples.at(-1) >= 14500 ||
+        (Number.isSafeInteger(run.probeElapsed) &&
+          run.probeElapsed >= contract.timeout))
+    )
   if (run.outcome === 'ready')
     return (
       samples?.length === 3 &&
