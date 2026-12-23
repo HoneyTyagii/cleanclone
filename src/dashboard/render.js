@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import Ajv from 'ajv'
 import Ajv2020 from 'ajv/dist/2020.js'
@@ -25,7 +26,7 @@ for (const [name, schema] of Object.entries({
 }
 export async function page(records, demo = false) {
   const { outputFiles } = await build({
-    entryPoints: [new URL('view.js', import.meta.url).pathname],
+    entryPoints: [join(import.meta.dirname, 'view.js')],
     bundle: true,
     minify: true,
     write: false,
@@ -47,6 +48,9 @@ export async function page(records, demo = false) {
     ],
   })
   for (const r of Object.values(records)) await checkPatch(r)
+  // Keep notices in the document so offline HTML exports inherit them.
+  const notices = read('../../THIRD_PARTY_NOTICES.md')
+  if (notices.includes('--')) throw new Error('Invalid HTML comment in notices')
   const js = outputFiles[0].text
   const css = read('style.css')
   const styles = createHash('sha256').update(css).digest('base64')
@@ -67,7 +71,7 @@ export async function page(records, demo = false) {
         ' diagnostics',
     )
     .join('\n')
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'sha256-${styles}'; base-uri 'none'; form-action 'none'"><title>CleanClone · Report explorer</title><style>${css}</style></head><body><noscript><h1>CleanClone · ${demo ? 'Recorded demo' : 'Saved report'}</h1><pre>${summary.replaceAll('<', '&lt;')}</pre></noscript><div id="app"></div><script type="application/json" id="data">${json}</script><script>${js}</script></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'sha256-${styles}'; base-uri 'none'; form-action 'none'"><title>CleanClone · Report explorer</title><!--\n${notices}\n--><style>${css}</style></head><body><noscript><h1>CleanClone · ${demo ? 'Recorded demo' : 'Saved report'}</h1><pre>${summary.replaceAll('<', '&lt;')}</pre></noscript><div id="app"></div><script type="application/json" id="data">${json}</script><script>${js}</script></body></html>`
 }
 export async function renderFile(args) {
   try {

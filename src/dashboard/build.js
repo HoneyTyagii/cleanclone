@@ -14,5 +14,6 @@ for (const name of [
     validators,
   )
 }
-fs.mkdirSync('dist', { recursive: true })
-fs.writeFileSync('dist/index.html', await page(records, true))
+const directory = process.argv[2] ?? 'dist'
+fs.mkdirSync(directory, { recursive: true })
+fs.writeFileSync(directory + '/index.html', await page(records, true))
