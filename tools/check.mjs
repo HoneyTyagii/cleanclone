@@ -40,6 +40,8 @@ const md = new MarkdownIt()
 const docs = [
   'AGENTS.md',
   'README.md',
+  'CHANGELOG.md',
+  'THIRD_PARTY_NOTICES.md',
   ...files('docs').filter((f) => f.endsWith('.md') && f !== 'docs/evidence.md'),
 ]
 const anchors = new Map()

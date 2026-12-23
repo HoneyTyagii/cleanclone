@@ -17,7 +17,8 @@
     "test:browser": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/mandatory.mjs --test-reporter-destination=stderr tests/dashboard.browser.js",
     "check": "node tools/check.mjs",
     "coverage": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/mandatory.mjs --test-reporter-destination=stderr tests/*.test.js",
-    "test:smoke": "node tools/smoke.mjs"
+    "test:smoke": "node tools/smoke.mjs",
+    "release:prepare": "bash tools/release.sh"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1",
@@ -32,5 +33,18 @@
   },
   "devDependencies": {
     "playwright": "1.66.1"
-  }
+  },
+  "description": "Check Node.js onboarding instructions and review isolated repair evidence offline.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HoneyTyagii/cleanclone.git"
+  },
+  "homepage": "https://github.com/HoneyTyagii/cleanclone#readme",
+  "bugs": {
+    "url": "https://github.com/HoneyTyagii/cleanclone/issues"
+  },
+  "files": [
+    "src/",
+    "THIRD_PARTY_NOTICES.md"
+  ]
 }

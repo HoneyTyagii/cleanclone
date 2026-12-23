@@ -1,71 +1,125 @@
 # CleanClone
 
-CleanClone is a Linux CLI for checking Node.js setup instructions. The M2 scanner reads a local directory or public GitHub repository. The M1 doctor runs only its built-in synthetic controls.
+[![Main branch checks](https://github.com/HoneyTyagii/cleanclone/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/HoneyTyagii/cleanclone/actions/workflows/ci.yml)
+[![Manual public snapshot smoke](https://github.com/HoneyTyagii/cleanclone/actions/workflows/smoke.yml/badge.svg?branch=main)](https://github.com/HoneyTyagii/cleanclone/actions/workflows/smoke.yml)
+
+**Would a new contributor get a working service by following your README?** CleanClone checks Node.js setup instructions against the files in a local project or public GitHub snapshot. It points to the failing step, explains the evidence and suggests a correction.
+
+For a [restricted local service](#local-repair-verification), CleanClone can reproduce the failure and test an approved change twice in fresh rootless containers. A server that starts but returns HTTP 503 still fails.
+
+[Quick start](#quick-start) · [60-second walkthrough](docs/release-readiness.md#60-second-walkthrough) · [Security model](docs/security-model.md) · [Release status](docs/release-readiness.md)
+
+![Recorded broken startup showing the failed baseline, two clean passes and the one-line README diff](docs/screenshots/m4-desktop.png)
+
+[Tablet view](docs/screenshots/m4-tablet.png) · [Mobile view](docs/screenshots/m4-mobile.png) · [Original recording](demo/stale-script.json)
+
+## Quick start
+
+**Have the prepared demo?** Open `index.html` directly in a browser. Select **Guided demo** on **Broken startup**. The five recorded examples work offline, with no install or server.
+
+**From source**, use Linux with Node.js 24 and npm 11. From the CleanClone directory, install the tool's locked dependencies and build the viewer.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+node src/cli.js scan examples/already-correct
+```
+
+Open `dist/index.html`. The scan prints `scan | complete | scan_complete | 4 files` and a snapshot digest. Static checks require no container engine. For a live example of a broken instruction, run the following commands individually. The scan intentionally exits **1**.
+
+```sh
+node src/cli.js scan examples/stale-script --out ../cleanclone-scan
+node src/cli.js report ../cleanclone-scan/report.json
+```
+
+Open `../cleanclone-scan/report.html`. The scanner's diagnostic reads
+
+```text
+blocker [confirmed] script_missing README.md:7 — Undefined script dev. Check npm start against the intended service.
+```
+
+### One line, two clean runs
+
+The README asks for a script that the manifest never defines. The [recorded proposal](demo/stale-script.json) uses the existing start script.
+
+```diff
+ npm ci
+-npm run dev
++npm start
+```
+
+The original launch exited 1. After approval, both clean copies returned HTTP 200 with `{"ok":true}` at `GET http://127.0.0.1:3210/health`. Each sustained three attributed responses spanning at least one second. The original files stayed intact.
+
+| Recorded scenario | What to inspect |
+| --- | --- |
+| Broken startup | Compare the failed baseline with both successful repair runs. |
+| Healthy repository | Two original passes, zero edits. |
+| Missing lockfile | Installation fails. Generation and replay each need separate approval. |
+| Undeclared dependency | Launch fails. A maintainer must identify the package. |
+| Failed HTTP readiness | The same launch correction exposes two HTTP 503 failures. |
 
 ## Static analysis
 
-Use Node.js 24 and npm 11. Install CleanClone's own dependencies from this checkout with `npm ci --ignore-scripts --no-audit --no-fund`. Run the scanner from the checkout.
-
 ```sh
-node src/cli.js scan examples/already-correct
+node src/cli.js --help
 node src/cli.js scan examples/bad-health --json
-node src/cli.js scan examples/stale-script --target-node 22 --target-npm 11
-node src/cli.js scan https://github.com/octocat/Hello-World --ref master
+node src/cli.js scan examples/already-correct --target-node 22 --target-npm 11
+node src/cli.js scan https://github.com/octocat/Hello-World --ref 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d
 ```
 
-Each scan writes a private JSON report outside the input and prints its location on stderr. Use `--out ../new-report` to select a fresh directory with an existing parent. Use `--json` for machine-readable stdout. Exit 0 indicates complete static coverage with warnings at most, 1 confirmed blockers, 2 incomplete coverage and 3 invalid arguments or report failure.
+The final example resolves a public README-only repository and returns incomplete coverage. GitHub access is unauthenticated and static only. CleanClone reads bounded snapshots without installing target packages or executing repository commands.
 
-Run `npm test` for the unit, fixture and mocked GitHub tests. See [M2 scope and results](docs/m2-analysis.md) for supported inputs, limits and interpretation.
+The scanner targets a single npm package. It checks README commands, npm v2/v3 locks, direct JavaScript imports, runtime constraints, environment names and simple HTTP contracts. Workspaces, generated configuration, complex loaders and ambiguous commands can produce incomplete results. See [analysis limits](docs/m2-analysis.md).
 
-## M1 local setup
+| Exit | Scan | Verification |
+| --- | --- | --- |
+| 0 | Complete with no blockers | Verified |
+| 1 | Confirmed blockers | Failed, including manual review |
+| 2 | Incomplete, even if blockers were found | Blocked or inconclusive |
+| 3 | Invalid arguments or internal failure | Invalid arguments or internal failure |
 
-Use Node.js 24, npm 11 and a local rootless Podman engine with cgroup v2, CPU, memory and PID delegation, seccomp and util-linux flock. The image helper uses GNU tar, Bash, ldd and the system Node and npm installations under /usr/bin. Run from the checkout.
+## Explore a report offline
 
-```sh
-npm ci --offline --ignore-scripts --no-audit --no-fund
-npm start -- --help
-node src/cli.js --version
-npm test
-node src/cli.js doctor
+Scans write private JSON outside the input and print the path on stderr. Use `--json` for JSON stdout or `--out` with a new directory under an existing parent. The `report` command writes HTML alongside its JSON input and refuses overwrites.
+
+**Import JSON** reads a local scan, doctor or verification report. **Export** downloads the filtered JSON or a standalone HTML view. Imports undergo consistency checks. They carry no proof of origin. Review paths, names and evidence before sharing. [Dashboard and historical report limitations](docs/m4-dashboard.md)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  G[Public GitHub SHA] --> S[Bounded snapshot]
+  L[Local directory] --> S
+  S --> A[Static checks]
+  A --> J[JSON report]
+  L --> P[Eligibility and approval]
+  P --> V[Rootless Podman]
+  V --> J
+  J --> H[Offline dashboard]
 ```
 
-The last command reports engine capabilities and exits 2 without an image. The executable entry point is `src/cli.js`. No compilation is required.
+### Local repair verification
 
-## Synthetic isolation checks
+Only trusted local snapshots matching the [closed M3 template](docs/m3-verification.md) qualify. It admits a private dependency-free npm package, a fixed loopback service, one exact setup sequence and a frozen GET contract. Extra files such as Git metadata, custom code, hooks and other dependency graphs block verification. General repository execution remains outside this profile.
 
-Inspect the helper before running it. It imports the installed system runtime, npm, shell and shared libraries into local Podman storage. Use only the full image ID returned by this trusted build. The helper creates a new local image on each invocation.
-
-```sh
-probe_image=$(bash tools/probe-image.sh)
-node src/cli.js doctor --image "$probe_image"
-CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration
+```mermaid
+sequenceDiagram
+  actor M as Maintainer
+  participant C as CleanClone
+  participant W as Isolated worker
+  M->>C: Approve baseline plan
+  C->>W: Reproduce original failure
+  W-->>C: Failure and cleanup evidence
+  C-->>M: Minimal diff and candidate plan
+  M->>C: Approve exact correction
+  loop Two independent copies
+    C->>W: Install, launch and probe
+    W-->>C: Listener, response and cleanup evidence
+  end
+  C-->>M: Verdict against original contract
 ```
 
-The reviewed worker requires enforcing SELinux and the root-owned default seccomp policy at `/usr/share/containers/seccomp.json`. Its SHA-256 is pinned in [security.js](src/security.js). A distribution update that changes this policy requires review and a new plan.
-
-The current synthetic profile pins Node v24.22.3 and npm 11.19.1 inside the image. Other runtime versions block the comparison. For a repeat, append `--expect sha256:<64 lowercase hex digits>` to the image command using an independently reviewed execution digest. This optional check only applies to the synthetic diagnostic.
-
-Run the integration suite serially on a dedicated worker with a private IPv4 address. It briefly opens ephemeral TCP listeners on host loopback and a private interface, accepts controls from the same address and checks denial from the container. Allow several minutes. The probe fills private tmpfs mounts, exercises CPU throttling, exhausts a container PID quota, triggers a controlled cgroup OOM kill and compares synthetic npm hooks. The engine timer test runs for about 90 seconds. Tests include interruption and recovery. A private lock and recovery journal live in `~/.cleanclone-m1`. Retain the image for repeat runs or remove that exact image with `podman image rm "$probe_image"` after testing.
-
-### Closed lifecycle control
-
-The original doctor diagnostic deliberately reproduces a skipped hook and returns `lifecycle_unproven` (exit 2). The separate [closed control](docs/m1-amendment.md) requires enforcing SELinux and a local, reviewed scratch image. Use the image ID from the preceding commands.
-
-```sh
-node src/cli.js doctor --image "$probe_image" --plan
-```
-
-Expect `approval_required` (exit 2) and no new containers. Review the reported image, worker, policySpec files, commands, contract and build hashes against trusted inputs. Only after review, set `reviewed_digest` to the exact `executionDigest` including its `sha256:` prefix.
-
-```sh
-node src/cli.js doctor --image "$probe_image" --approve "$reviewed_digest"
-```
-
-Exit 0 with `feasible` means two successful synthetic trials with confirmed cleanup. It grants no permission to run any project. Exit 1 indicates a failed diagnostic, 2 means blocked or inconclusive and 3 means invalid usage or internal failure. See [M1 results](docs/m1-feasibility.md) and the [approved gates](docs/implementation-plan.md#m1-isolation-acceptance).
-
-## Local repair verification
-
-Use the reviewed image above and a trusted local service matching the [M3 profile](docs/m3-verification.md). The CLI prints one JSON report per invocation. Review the source, image, worker controls, planned commands and GET contract. Each approval value includes its `sha256:` prefix. After upgrading to the dashboard release, regenerate and review plans for the new `verify-m3-v2` approval format.
+After [worker setup](#m1-local-setup), run each step separately. Review the source, image, worker, commands and contract before setting `baseline` to `plans.baseline.executionDigest`. Review the reproduced failure, `candidate.diff` and execution plan before setting `candidate` to `plans.candidate.executionDigest`. Include the `sha256:` prefixes.
 
 ```sh
 node src/cli.js verify examples/stale-script --image "$probe_image" --plan
@@ -73,31 +127,36 @@ node src/cli.js verify examples/stale-script --image "$probe_image" --trust "$ba
 node src/cli.js verify examples/stale-script --image "$probe_image" --trust "$baseline" --approve "$candidate"
 ```
 
-Set `baseline` from the reviewed `plans.baseline.executionDigest`. Inspect the reproduced failure and `candidate.diff` before setting `candidate` from `plans.candidate.executionDigest`. Print the unified diff from a saved private report with `jq -r '.candidate.diff' report.json`. Keep reports outside the input directory. Missing locks need an additional approval described in the M3 guide.
+Each invocation prints JSON and rebuilds the evidence. Changed inputs require fresh review. Missing locks block by default and require [separate offline generation approval](docs/m3-verification.md#local-workflow). Never pipe an observed digest directly into an approval command.
 
-Run `npm test` and then `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration`. Integration tests serialize both suites and authorize only trusted controls and reviewed fixture inputs, including a temporary HTTP 204 variant.
+## M1 local setup
 
-## Explore a report offline
+Use a dedicated Linux worker with local rootless Podman, cgroup v2 CPU, memory and PID delegation, enforcing SELinux, the [pinned seccomp policy](src/security.js) and util-linux flock. The reviewed image uses Node v24.22.3 and npm 11.19.1. Containers run without external networking on a read-only root with bounded temporary storage, one CPU, 512 MiB memory, 128 PIDs and a 90-second engine deadline.
 
-With Node 24 and the dependencies installed above, run `npm run build` and open `dist/index.html`. The **Recorded demo** menu switches between five local fixture recordings. Choose **Broken startup** and **Guided demo** to follow the missing script through a one-line repair and two independent attempts.
+### Synthetic isolation checks
 
-[Desktop preview](docs/screenshots/m4-desktop.png) · [Tablet](docs/screenshots/m4-tablet.png) · [Mobile](docs/screenshots/m4-mobile.png)
-
-Use **Import JSON** for an existing scan, verification or doctor report. The viewer reads it locally. **Export** saves the selected report as filtered JSON or a single offline HTML file. To render directly from the CLI, use a new output directory and run the commands individually. The sample scan returns exit 1 for a confirmed blocker.
+Inspect [the image helper](tools/probe-image.sh) and its inputs first. It uses Bash, GNU tar and ldd to import the system runtime, npm, shell and libraries into local Podman storage. Each build can produce a different ID.
 
 ```sh
-node src/cli.js scan examples/stale-script --out ../cleanclone-scan
-node src/cli.js report ../cleanclone-scan/report.json
+node src/cli.js doctor
+probe_image=$(bash tools/probe-image.sh)
+node src/cli.js doctor --image "$probe_image"
 ```
 
-Open the resulting `report.html` beside the JSON. The renderer refuses to overwrite an existing file. For browser tests, install Chrome or run `npx playwright install chromium`, then run `npm run build` and `npm run test:browser`. See the [dashboard guide](docs/m4-dashboard.md) for privacy, compatibility and measured results.
+The first command reports prerequisites and exits 2. The last intentionally reproduces a skipped lifecycle hook and should return `lifecycle_unproven` with exit 2.
+
+### Closed lifecycle control
+
+```sh
+node src/cli.js doctor --image "$probe_image" --plan
+node src/cli.js doctor --image "$probe_image" --approve "$reviewed_digest"
+```
+
+Stop after planning. Independently review the worker, commands, package bytes and contract before setting `reviewed_digest` from the plan. A feasible result covers only this synthetic control. [Isolation experiments](docs/m1-feasibility.md)
 
 ## Automated checks
 
-On Linux with Node 24 and npm 11, run these from the repository root. Use a fresh checkout. Keep npm's cache from installation for the warm-cache regression.
-
 ```sh
-npm ci --ignore-scripts --no-audit --no-fund
 npm run check
 npm run coverage
 npm run build
@@ -105,6 +164,20 @@ npm run test:browser
 npm audit --audit-level=high --include=dev
 ```
 
-`npm run check` checks JavaScript syntax, the original Git fixture tree and local documentation links. Coverage runs the same unit, CLI, schema, fixture and mocked acquisition suite as `npm test`. Mandatory suites fail on skips, TODOs, empty files or incomplete results. Browser tests need Chrome or Playwright Chromium. Run `npm run test:smoke` separately for a network-dependent, fixed-revision GitHub scan.
+Use a Git checkout for `check`. Coverage includes the `npm test` suite. Browser tests need Chrome or Playwright Chromium. The manual `npm run test:smoke` needs GitHub access. On a reviewed worker with a private IPv4 interface, run `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration` serially. It exercises resource exhaustion inside containers, failure recovery and controlled network denial. Allow several minutes.
 
-These commands do not verify container isolation. Use the [M1 setup](#m1-local-setup) only on a trusted dedicated host after reviewing the checkout. See [M5 automation](docs/m5-testing-automation.md) for the separate grant-based gate, regression matrix and local measurements.
+The [M5 baseline](docs/m5-testing-automation.md) passed 273 local tests including 69 Podman tests. [Main CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51081802040) passed 204 hosted tests. Hosted inventory reports trusted verification blocked. See [current rehearsal results](docs/release-readiness.md).
+
+## Troubleshooting
+
+| Symptom | Next step |
+| --- | --- |
+| Report creation fails | Choose an unused output path outside the snapshot. Check permissions. |
+| Incomplete scan | Read uncertain findings. Check file limits, unsupported structures and GitHub rate limits. |
+| Approval required or profile drift | Inspect the new plan. Restore the reviewed worker or obtain fresh approval. Keep all controls enabled. |
+| Cleanup uncertain | Stop retries, preserve the ownership journal and follow [recovery guidance](docs/security-model.md#serialized-recovery). |
+| Dashboard opens blank | Rebuild and open the original HTML. Rewriting inline assets can invalidate CSP hashes. |
+
+## Release status
+
+Local preview only. The project license and independent release qualification are pending. See the [release notes](docs/release-notes.md), [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
