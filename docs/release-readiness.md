@@ -12,7 +12,7 @@ Open the prepared `index.html` in Chrome. Leave **Broken startup** selected. The
 | 10–22 s | Advance to **Proposed repair**. “The manifest already defines start. Change one README line and preserve the health check. Approval binds the proposed bytes and commands to a reviewed worker.” |
 | 22–38 s | Step through **Repair run 1** and **Repair run 2**. “Each copy starts clean. Both runs attribute three HTTP 200 responses to the service, check the JSON body and confirm cleanup.” |
 | 38–48 s | Show **Final verdict**, then close the guide. “A second pass checks whether the fix depends on state left by the first.” |
-| 48–60 s | Choose **Failed HTTP readiness** and **Verification**. “Here the command fix starts the process. Both attempts return 503, so CleanClone rejects the repair.” |
+| 48–60 s | Choose **Failed HTTP readiness**, open **Verification**, then expand **Repair run 1** to show the HTTP 503 responses. “The corrected command starts the service, but both attempts return 503 instead of 200. Launch alone cannot verify a repair.” |
 
 ## Engineering evidence
 
