@@ -392,6 +392,9 @@ function draw() {
               r.contract.environment?.join(', ') || undefined,
             'Entry point': r.contract.entry,
             Launch: r.contract.launch,
+            Endpoint: r.contract.path,
+            'Expected HTTP': r.contract.status,
+            'Expected JSON': JSON.stringify(r.contract.expected),
             Diagnostics: r.findings.length,
           }) +
             details(

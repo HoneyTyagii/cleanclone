@@ -244,3 +244,33 @@ test('CLI refuses unsafe diff payloads before writing HTML and preserves genuine
     assert.deepEqual(saved, demo(name))
   }
 })
+
+test('scan response keys cannot bypass credential filtering or Boolean types', (t) => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'cc-response-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const r = JSON.parse(
+    cli(
+      'scan',
+      'examples/already-correct',
+      '--out',
+      join(dir, 'scan'),
+      '--json',
+    ).stdout,
+  )
+  for (const expected of [
+    { ready: 'false' },
+    { 'private/path': true },
+    { ['gh' + 'p_canary']: false },
+    { ['a'.repeat(51)]: false },
+    { 'field\nname': true },
+  ]) {
+    r.contract.expected = expected
+    assert.throws(() => parse(r))
+  }
+  r.contract.expected = JSON.parse(
+    '{"__proto__":false,"constructor":true,"db":false}',
+  )
+  const result = parse(r).contract.expected
+  assert.deepEqual(result, r.contract.expected)
+  assert.equal(Object.getPrototypeOf(result), Object.prototype)
+})

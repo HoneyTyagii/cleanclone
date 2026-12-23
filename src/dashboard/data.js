@@ -267,7 +267,20 @@ export function parseReport(text, validators) {
             typeof name === 'string' && /^[A-Za-z_][A-Za-z_0-9]*$/.test(name),
         )
         .map(clean)
-    if (contract.expected) r.contract.expected = pick(contract.expected, 'ok')
+    if (contract.expected) {
+      if (mode === 'scan') {
+        // Match the scanner's public field syntax. Never silently rename a
+        // sensitive key or project it into a misleading partial expectation.
+        const fields = Object.entries(contract.expected)
+        for (const [name, value] of fields)
+          check(
+            /^\w{1,50}$/.test(name) &&
+              clean(name) === name &&
+              typeof value === 'boolean',
+          )
+        r.contract.expected = Object.fromEntries(fields)
+      } else r.contract.expected = pick(contract.expected, 'ok')
+    }
   }
   r.candidate = null
   if (candidate) {

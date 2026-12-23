@@ -28,8 +28,10 @@ docs/screenshots/m4-desktop.png
 docs/screenshots/m4-mobile.png
 docs/screenshots/m4-small.png
 docs/screenshots/m4-tablet.png
+docs/screenshots/stage4-expected-json.png
 docs/security-model.md
 docs/success-criteria.md
+docs/system-test-report.md
 docs/technical-decisions.md
 docs/validation-workflow.md
 examples/already-correct/README.md
@@ -93,6 +95,8 @@ tests/podman.integration.js
 tests/regression.test.js
 tests/release.test.js
 tests/scan.test.js
+tests/stage4-profile.integration.js
+tests/stage4.test.js
 tests/verify-faults.mjs
 tests/verify.integration.js
 tests/verify.test.js

@@ -430,3 +430,73 @@ test('historical imports identify the limits of approval checks', async (t) => {
     /original approval cannot be recomputed/i,
   )
 })
+
+test('offline scan preserves multiple Boolean response fields through both HTML paths', async (t) => {
+  const p = await open(t, 320, 760)
+  const project = join(dir, 'boolean-service')
+  const output = join(dir, 'boolean-report')
+  const expected = { ready: true, db: false, cache_ready: true }
+  const body = JSON.stringify(expected)
+  const root = { name: 'cache-service', version: '1.0.0' }
+  fs.mkdirSync(project)
+  for (const [path, content] of Object.entries({
+    'package.json': JSON.stringify({
+      ...root,
+      scripts: { start: 'node app.mjs' },
+    }),
+    'package-lock.json': JSON.stringify({
+      lockfileVersion: 3,
+      packages: { '': root },
+    }),
+    'README.md':
+      '~~~sh\nnpm ci\nnpm start\n~~~\nCheck `GET http://localhost:8100/health`. Expect HTTP 200 and `' +
+      body +
+      '`.',
+    'app.mjs': `import {createServer} from 'node:http'
+const server=createServer((req,res)=>{
+  if(req.method !== 'GET' || req.url !== '/health'){res.writeHead(404).end();return}
+  res.writeHead(200).end(JSON.stringify(${body}))
+})
+server.listen(8100,'127.0.0.1')
+`,
+  }))
+    fs.writeFileSync(join(project, path), content)
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, ['src/cli.js', ...args], {
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    return result.stdout
+  }
+  const report = JSON.parse(run('scan', project, '--json', '--out', output))
+  assert.deepEqual(report.contract.expected, expected)
+  run('report', join(output, 'report.json'))
+  await uploadReport(p, report)
+  await p.waitForFunction(() =>
+    document.body.innerText.includes('Imported locally'),
+  )
+  async function checkBody() {
+    assert.equal(
+      await p
+        .locator('dt', { hasText: 'Expected JSON' })
+        .locator('+ dd')
+        .innerText(),
+      body,
+    )
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+      320,
+    )
+    assert.deepEqual(
+      JSON.parse(await exportReport(p, 'json')).contract.expected,
+      expected,
+    )
+  }
+  await checkBody()
+  const saved = join(dir, 'exported.html')
+  fs.writeFileSync(saved, await exportReport(p, 'html'))
+  for (const file of [saved, join(output, 'report.html')]) {
+    await p.goto(pathToFileURL(file).href)
+    await checkBody()
+  }
+})
