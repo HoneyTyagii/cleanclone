@@ -36,21 +36,71 @@ const wrapper = new Set([
   '__filename',
   '__dirname',
 ])
-function wrapperBinding(pattern) {
-  switch (pattern.type) {
+function patternBinds(pattern, matches) {
+  switch (pattern?.type) {
     case 'Identifier':
-      return wrapper.has(pattern.name)
+      return matches(pattern.name)
     case 'ObjectPattern':
-      return pattern.properties.some((p) => wrapperBinding(p.value ?? p))
+      return pattern.properties.some((p) => patternBinds(p.value ?? p, matches))
     case 'ArrayPattern':
-      return pattern.elements.some((p) => p && wrapperBinding(p))
+      return pattern.elements.some((p) => patternBinds(p, matches))
     case 'AssignmentPattern':
-      return wrapperBinding(pattern.left)
+      return patternBinds(pattern.left, matches)
     case 'RestElement':
-      return wrapperBinding(pattern.argument)
+      return patternBinds(pattern.argument, matches)
     default:
       return false
   }
+}
+const wrapperBinding = (pattern) =>
+  patternBinds(pattern, (name) => wrapper.has(name))
+
+// Collect bindings before visiting uses, including declarations later in the
+// same scope. A declaration in a sibling scope cannot supply a missing name.
+function localBindings(ast) {
+  const scopes = new WeakMap()
+  function bind(scope, pattern) {
+    if (!scopes.has(scope)) scopes.set(scope, new Set())
+    patternBinds(pattern, (name) => {
+      scopes.get(scope).add(name)
+      return false
+    })
+  }
+  function declaration(n, parents) {
+    const scope = parents.at(-2)
+    if (n.id) bind(scope.type.startsWith('Export') ? ast : scope, n.id)
+  }
+  function parameters(n) {
+    if (n.id) bind(n, n.id)
+    for (const param of n.params) bind(n, param)
+  }
+  ancestor(ast, {
+    FunctionDeclaration(n, parents) {
+      declaration(n, parents)
+      parameters(n)
+    },
+    FunctionExpression: parameters,
+    ArrowFunctionExpression: parameters,
+    ClassDeclaration: declaration,
+    ClassExpression(n) {
+      if (n.id) bind(n, n.id)
+    },
+    CatchClause(n) {
+      if (n.param) bind(n, n.param)
+    },
+    VariableDeclaration(n, parents) {
+      let scope = parents.at(-2)
+      if (n.kind === 'var') {
+        const owner = parents.findLast(
+          (p) => p.type.includes('Function') || p.type === 'StaticBlock',
+        )
+        scope = owner?.type === 'StaticBlock' ? owner : (owner?.body ?? ast)
+      } else if (scope.type === 'SwitchCase') scope = parents.at(-3)
+      if (scope.type === 'ExportNamedDeclaration') scope = ast
+      for (const d of n.declarations) bind(scope, d.id)
+    },
+  })
+  return (name, parents) => parents.some((p) => scopes.get(p)?.has(name))
 }
 function parseSource(files, path, type) {
   const read = (sourceType) =>
@@ -259,7 +309,8 @@ function response(ast, contract) {
   }
   return {
     status,
-    body: Object.fromEntries(entries),
+    // The serialized argument is not a possible GET response body here.
+    body: [204, 205, 304].includes(status) ? null : Object.fromEntries(entries),
     line: send.loc.start.line,
   }
 }
@@ -380,6 +431,7 @@ export function inspectSources(
         true,
       )
     if (path === entry) entryAst = ast
+    const bound = localBindings(ast)
     const loaders = new Map()
     const unbound = new Set([...wrapper].filter((name) => !binds(ast, name)))
     if (unbound.has('require') && ast.sourceType === 'script')
@@ -703,6 +755,7 @@ export function inspectSources(
       Identifier(n, parents) {
         if (
           !unbound.has(n.name) ||
+          bound(n.name, parents) ||
           ast.sourceType !== 'module' ||
           parents.at(-2)?.operator === 'typeof' ||
           unreachable(parents)
@@ -755,7 +808,7 @@ export function inspectSources(
             true,
           )
         const base = loaders.get(identifier(n.callee))
-        if (base !== undefined)
+        if (base !== undefined && !bound(n.callee.name, parents.slice(1)))
           reference(n, literal(n.arguments[0]), parents, base)
       },
       MemberExpression(n, parents) {

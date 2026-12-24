@@ -29,7 +29,14 @@ function instructions(ctx) {
     )
   const lines = readme.split(/\r?\n/)
   const commands = contract.commands
-  for (const token of markdown.parse(readme, {})) {
+  let prerequisites = false
+  const tokens = markdown.parse(readme, {})
+  for (const [index, token] of tokens.entries()) {
+    if (token.type === 'heading_open')
+      prerequisites =
+        /^(?:(?:system|runtime|software) )?(?:requirements|prerequisites)\s*:?$/i.test(
+          tokens[index + 1]?.content.trim(),
+        )
     if (!token.map || !['fence', 'code_block', 'inline'].includes(token.type))
       continue
     if (token.type !== 'inline')
@@ -40,6 +47,17 @@ function instructions(ctx) {
       const line = start + i + 1
       const text = raw.trim().replace(/^\$\s+/, '')
       if (text.startsWith('#')) continue
+      // Only standalone declarations in prose fences belong to the runtime
+      // pass. Shell examples and command arguments stay excluded.
+      if (
+        prerequisites &&
+        token.type === 'fence' &&
+        /^(?:text|plaintext|txt)?$/i.test(token.info.trim()) &&
+        /^(?:node(?:\.js)?|npm)\s+(?:[<>~=^]+\s*)?v?\d/i.test(raw.trim())
+      ) {
+        ctx.codeLines.delete(line - 1)
+        continue
+      }
       const snippets =
         token.type === 'inline' && text.includes('`')
           ? [...text.matchAll(/`([^`]+)`/g)]
@@ -115,22 +133,32 @@ function instructions(ctx) {
       'Confirm the setup order.',
       true,
     )
+  // Match the entire assertion, never a status buried in arbitrary prose.
+  // The compact GET form is also used by static-only projects.
+  const health =
+    /^(?:Check\s+)?(`?)GET http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})(\/[\w./-]*)\1\.?\s+(?:Expect\s+)?HTTP (\d{3})\s+(?:(?:and|with)\s+(?:the JSON object\s+)?)?`(\{[^`]+\})`\.?$/
+  const statuses = readme.match(/\bHTTP\s+\d{3}\b/gi)?.length
+  const alternative =
+    /^[ \t]*(?:or|alternatively|instead|expect)\b[^\n]*\b[1-5]\d{2}\b/im.test(
+      readme,
+    )
   for (const [i, line] of lines.entries()) {
     if (!/\bGET\s+/.test(line)) continue
-    const m =
-      /GET http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})(\/[\w./-]*)(?=[\s`]).*?HTTP (\d{3})(?!\d).*?`(\{[^`]+\})`/.exec(
-        line,
-      )
+    const m = health.exec(line.trim())
     let expected
     if (m) {
       try {
-        expected = JSON.parse(m[4])
+        expected = JSON.parse(m[5])
       } catch {}
     }
     if (
       contract.path ||
       !m ||
-      +m[1] > 65535 ||
+      statuses !== 1 ||
+      /\b(?:never|do not|don't|avoid)\s*$/i.test(lines[i - 1] ?? '') ||
+      alternative ||
+      +m[2] < 1 ||
+      +m[2] > 65535 ||
       !object(expected) ||
       !Object.entries(expected).every(
         ([k, v]) => /^\w{1,50}$/.test(k) && typeof v === 'boolean',
@@ -143,15 +171,15 @@ function instructions(ctx) {
         doc,
         i + 1,
         'Ambiguous GET expectation',
-        'Specify one loopback URL, status and boolean JSON object.',
+        'Specify one affirmative GET with a loopback URL, status and boolean JSON object.',
         true,
       )
       break
     }
     Object.assign(contract, {
-      port: +m[1],
-      path: m[2],
-      status: +m[3],
+      port: +m[2],
+      path: m[3],
+      status: +m[4],
       expected,
       line: i + 1,
     })

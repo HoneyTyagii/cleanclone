@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { tmpdir, homedir } from 'node:os'
 import { join, sep } from 'node:path'
 import { prepare } from '../src/repair.js'
+import { validTimeline } from '../src/evidence.js'
 import { validateRun } from '../src/verify.js'
 import { flags, expectedObservation } from '../src/controls.js'
 import { digest } from '../src/manifest.js'
@@ -156,18 +157,11 @@ export function validateEvaluation(expected, preflight, child) {
   })
   assert.equal(r.runs.length, expected.attempts.length)
   assert.equal(new Set(r.runs.map((a) => a.id)).size, r.runs.length)
-  let previous = 0
+  assert.ok(validTimeline(r.runs))
   for (const [i, run] of r.runs.entries()) {
     const input = expected.attempts[i]
     const plan = expected.plans[input.variant]
     assert.match(run.id, /^[a-f0-9-]{36}$/)
-    assert.equal(run.started, new Date(run.started).toISOString())
-    assert.equal(run.finished, new Date(run.finished).toISOString())
-    assert.ok(
-      Date.parse(run.started) >= previous &&
-        Date.parse(run.finished) >= Date.parse(run.started),
-    )
-    previous = Date.parse(run.finished)
     assert.equal(run.variant, input.variant)
     assert.equal(run.outcome, outcomes[i])
     assert.equal(run.executionDigest, plan.executionDigest)

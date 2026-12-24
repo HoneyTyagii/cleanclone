@@ -4,6 +4,7 @@ import { resolve, dirname, basename, sep, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import Ajv from 'ajv'
 import semver from 'semver'
+import { publicText } from '../privacy.js'
 import { github } from './acquire.js'
 import schema from './schema.json' with { type: 'json' }
 
@@ -136,10 +137,28 @@ export function summarize(result, opts) {
   const report = {
     schemaVersion: 1,
     mode: 'scan',
-    source,
+    // Redact at the publication boundary, after resolution and snapshot hashing.
+    source: {
+      ...source,
+      paths: source.paths.map(publicText),
+      ...(source.repository && { repository: publicText(source.repository) }),
+    },
     target: opts.target,
-    contract,
-    findings,
+    contract: {
+      ...contract,
+      ...(contract.entry && { entry: publicText(contract.entry) }),
+      ...(contract.requirements && {
+        requirements: contract.requirements.map((r) => ({
+          ...r,
+          path: publicText(r.path),
+        })),
+      }),
+    },
+    findings: findings.map((f) => ({
+      ...f,
+      path: publicText(f.path),
+      evidence: publicText(f.evidence),
+    })),
     candidate: null,
     runs: [],
     coverage: incomplete ? 'incomplete' : 'complete',

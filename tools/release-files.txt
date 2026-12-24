@@ -12,6 +12,7 @@ demo/stale-script.json
 demo/undeclared-import.json
 docs/architecture.md
 docs/implementation-plan.md
+docs/independent-review.md
 docs/m1-amendment.md
 docs/m1-feasibility.md
 docs/m2-analysis.md
@@ -71,6 +72,7 @@ src/hierarchy.js
 src/manifest.js
 src/npm-service.cjs
 src/operation.js
+src/privacy.js
 src/probe.mjs
 src/profile.js
 src/repair.js
@@ -97,6 +99,7 @@ tests/release.test.js
 tests/scan.test.js
 tests/stage4-profile.integration.js
 tests/stage4.test.js
+tests/stage5.test.js
 tests/verify-faults.mjs
 tests/verify.integration.js
 tests/verify.test.js

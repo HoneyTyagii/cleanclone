@@ -9,6 +9,51 @@ function equal(a, b) {
   return canonical(a) === canonical(b)
 }
 
+// Attempt boundaries are UTC wall-clock milliseconds. Probe readings are
+// floored monotonic offsets inside that interval. Allow one tick of rounding.
+export function validTimeline(runs) {
+  let previous = 0
+  for (const run of runs) {
+    const start = Date.parse(run?.started)
+    const finish = Date.parse(run?.finished)
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(finish) ||
+      new Date(start).toISOString() !== run.started ||
+      new Date(finish).toISOString() !== run.finished ||
+      start < previous ||
+      finish <= start
+    )
+      return false
+    const duration = finish - start
+    const fits = (ms) =>
+      Number.isSafeInteger(ms) && ms >= 0 && ms <= duration + 1
+    if (
+      Object.hasOwn(run, 'responses') &&
+      (!Array.isArray(run.responses) ||
+        !run.responses.every((r) => fits(r?.elapsed)))
+    )
+      return false
+    if (
+      Object.hasOwn(run, 'samples') &&
+      (!Array.isArray(run.samples) || !run.samples.every(fits))
+    )
+      return false
+    if (
+      Object.hasOwn(run, 'probeElapsed') &&
+      (!fits(run.probeElapsed) ||
+        !['readiness_timeout', 'status_mismatch', 'body_mismatch'].includes(
+          run.outcome,
+        ) ||
+        run.probeElapsed < policy.contract.timeout ||
+        !(run.probeElapsed >= run.responses?.at(-1)?.elapsed))
+    )
+      return false
+    previous = finish
+  }
+  return true
+}
+
 export function validPhases(run, expected, contract) {
   if (
     !run ||
@@ -82,7 +127,7 @@ export function validPhases(run, expected, contract) {
         Number.isInteger(r.elapsed) &&
         r.elapsed >= 0 &&
         r.elapsed < 15000 &&
-        (!i || r.elapsed > responses[i - 1].elapsed) &&
+        (!i || r.elapsed - responses[i - 1].elapsed >= 500) &&
         r.reason ===
           (r.status !== contract.status
             ? 'status_mismatch'
@@ -201,6 +246,9 @@ function consistentPlans(report, digest) {
     ...(candidate ? ['candidate'] : []),
   ]
   if (
+    contract.entry !== 'app.mjs' ||
+    report.target?.node !== expectedObservation.node.slice(1) ||
+    report.target?.npm !== expectedObservation.npm ||
     !equal(Object.keys(plans).sort(), variants.slice().sort()) ||
     new Set(variants.map((v) => plans[v].executionDigest)).size !==
       variants.length ||
@@ -288,7 +336,11 @@ function consistentPlans(report, digest) {
         environmentDigest,
         variant,
         source.digest,
-        missing ? 'script_missing' : null,
+        missing
+          ? 'script_missing'
+          : report.reason === 'manual_review_required'
+            ? 'undeclared_dependency'
+            : null,
         variant === 'candidate' ? candidate.patchDigest : undefined,
         { ...plan, install: expectedInstall, start: expectedStart },
         digest,
@@ -299,10 +351,124 @@ function consistentPlans(report, digest) {
   return true
 }
 
+function consistentAttempt(report, run, variant, expected) {
+  const { environmentDigest } = report
+  const plan = report.plans[variant]
+  return (
+    run.variant === variant &&
+    run.outcome === expected &&
+    plan?.environmentDigest === environmentDigest &&
+    run.environmentDigest === environmentDigest &&
+    run.observedDigest === environmentDigest &&
+    run.executionDigest === plan.executionDigest &&
+    run.approval === run.executionDigest &&
+    run.cleanup === 'confirmed' &&
+    run.node === expectedObservation.node &&
+    run.npm === expectedObservation.npm &&
+    equal(run.limits, expectedObservation.limits) &&
+    equal(
+      [
+        run.restricted,
+        run.mounts,
+        run.storage,
+        run.loopbackOnly,
+        run.egressDenied,
+      ],
+      expectedObservation.controls,
+    ) &&
+    equal(plan.contract, policy.contract) &&
+    Object.hasOwn(run, 'launch') &&
+    Object.hasOwn(run, 'probe') &&
+    validPhases(
+      run,
+      [
+        'generated',
+        'lock_missing',
+        'script_missing',
+        'undeclared_dependency',
+        'ready',
+      ].includes(expected)
+        ? expected
+        : null,
+      plan.contract,
+    )
+  )
+}
+
+// A conclusive failure must explain every completed phase just as a success
+// does. Blocked and interrupted reports may instead carry partial evidence.
+export function failedReport(report, digest) {
+  const { runs, reason, candidate, comparison, contract } = report
+  const manual = reason === 'manual_review_required'
+  const failure = manual ? 'undeclared_dependency' : reason
+  const hash = (value) =>
+    typeof value === 'string' && /^sha256:[a-f0-9]{64}$/.test(value)
+  if (
+    ![
+      'status_mismatch',
+      'body_mismatch',
+      'service_exited',
+      'readiness_timeout',
+      'undeclared_dependency',
+    ].includes(failure) ||
+    report.cleanup !== 'confirmed' ||
+    Object.hasOwn(report, 'drift') ||
+    Object.hasOwn(report, 'error') ||
+    report.worker?.host?.rootless !== true ||
+    report.worker.host.security?.selinux !== 'enforcing' ||
+    report.source?.kind !== 'local' ||
+    report.coverage !== 'complete' ||
+    report.contract?.directory !== '.' ||
+    !hash(report.environmentDigest) ||
+    !hash(report.source?.digest) ||
+    !Array.isArray(runs) ||
+    !validTimeline(runs) ||
+    new Set(runs.map((r) => r.id)).size !== runs.length ||
+    !runs.every(
+      (r) => typeof r.id === 'string' && r.id && hash(r.executionDigest),
+    ) ||
+    contract?.status !== policy.contract.status ||
+    contract.port !== policy.contract.port ||
+    contract.path !== policy.contract.path ||
+    !equal(contract.expected, JSON.parse(policy.contract.body)) ||
+    (candidate &&
+      (failure === 'undeclared_dependency' ||
+        !['script_missing', 'lock_missing'].includes(candidate.corrects) ||
+        candidate.patchDigest !== digest(candidate.diff))) ||
+    !consistentPlans(report, digest)
+  )
+    return false
+  const expected = candidate
+    ? [
+        candidate.corrects,
+        ...(candidate.corrects === 'lock_missing' ? ['generated'] : []),
+        failure,
+        failure,
+      ]
+    : [failure]
+  return (
+    runs.length === expected.length &&
+    comparison?.baseline === expected[0] &&
+    equal(comparison.repeats, candidate ? [failure, failure] : []) &&
+    runs.every((run, i) =>
+      consistentAttempt(
+        report,
+        run,
+        i === 0
+          ? 'baseline'
+          : expected[i] === 'generated'
+            ? 'generate'
+            : 'candidate',
+        expected[i],
+      ),
+    )
+  )
+}
+
 // Schema checks field types. Cross-check the entire sequence against its grants.
 export function verifiedReport(report, validSuccess, digest) {
   if (!validSuccess(report)) return false
-  const { candidate, plans, runs, environmentDigest, comparison } = report
+  const { candidate, runs, comparison } = report
   const { port, path, status, body } = policy.contract
   if (
     report.contract.port !== port ||
@@ -319,7 +485,7 @@ export function verifiedReport(report, validSuccess, digest) {
       : report.findings.length !== 0)
   )
     return false
-  if (!consistentPlans(report, digest)) return false
+  if (!validTimeline(runs) || !consistentPlans(report, digest)) return false
   const expected = candidate
     ? [
         candidate.corrects,
@@ -343,21 +509,7 @@ export function verifiedReport(report, validSuccess, digest) {
         : expected[i] === 'generated'
           ? 'generate'
           : 'candidate'
-    const plan = plans[variant]
-    return (
-      run.variant === variant &&
-      run.outcome === expected[i] &&
-      plan?.environmentDigest === environmentDigest &&
-      run.environmentDigest === environmentDigest &&
-      run.observedDigest === environmentDigest &&
-      run.executionDigest === plan.executionDigest &&
-      run.approval === run.executionDigest &&
-      run.node === expectedObservation.node &&
-      run.npm === expectedObservation.npm &&
-      equal(run.limits, expectedObservation.limits) &&
-      equal(plan.contract, policy.contract) &&
-      validPhases(run, expected[i], plan.contract)
-    )
+    return consistentAttempt(report, run, variant, expected[i])
   })
 }
 
