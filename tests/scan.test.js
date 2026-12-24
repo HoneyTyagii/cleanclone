@@ -953,3 +953,179 @@ test('acceptance: a late ancestor change invalidates the snapshot', (t) => {
   assert.throws(() => local(root), /snapshot_changed/)
   assert.equal(visits, 2)
 })
+
+test('module format follows the extension even against the package default', () => {
+  for (const [entry, type, program] of [
+    ['main.cjs', 'module', "module.exports = require('node:fs')"],
+    ['main.mjs', 'commonjs', "import 'node:fs'; await Promise.resolve()"],
+    ['main.js', 'commonjs', "require('node:fs'); import('node:path')"],
+    [
+      'main.js',
+      'module',
+      "import {createRequire} from 'node:module'; const require=createRequire(import.meta.url); require('node:fs')",
+    ],
+  ])
+    assert.deepEqual(
+      check(
+        '',
+        { type, scripts: { start: 'node ' + entry } },
+        { [entry]: program },
+      ),
+      [],
+    )
+})
+test('ambiguous JavaScript uses syntax detection without treating import() as ESM', () => {
+  assert.deepEqual(check("import('node:path'); require('node:fs')"), [])
+  assert.deepEqual(check("export const x = 1; require('node:fs')"), [
+    'unsupported_import',
+  ])
+  assert.deepEqual(check("const module = {}; require('node:fs')"), [
+    'unsupported_import',
+  ])
+  assert.deepEqual(
+    check("import 'node:path'; const require = () => 1; require('local')"),
+    [],
+  )
+})
+test('ES module wrapper globals and incompatible transitive formats require review', () => {
+  for (const source of [
+    'module.exports = {}',
+    'exports.x = 1',
+    'console.log(__dirname)',
+    'require.resolve("node:fs")',
+    'return 1',
+  ]) {
+    const p = project(
+      "import './other.js'",
+      { type: 'module' },
+      { 'other.js': source },
+    )
+    const result = analyze(p, target)
+    assert.ok(
+      result.findings.some(
+        (f) => f.path === 'other.js' && f.confidence === 'uncertain',
+      ),
+      source,
+    )
+  }
+  assert.deepEqual(
+    check("if (typeof require !== 'undefined') {}", { type: 'module' }),
+    [],
+  )
+})
+test('CommonJS require accepts synchronous ESM but cannot load a graph with top-level await', () => {
+  for (const [program, expected] of [
+    ['export const x = async () => await Promise.resolve()', []],
+    ['await Promise.resolve()', ['unsupported_import']],
+  ])
+    assert.deepEqual(
+      check(
+        "require('./bridge.mjs')",
+        {},
+        {
+          'bridge.mjs': "import './leaf.mjs'",
+          'leaf.mjs': program,
+        },
+      ),
+      expected,
+    )
+})
+test('directory resolution defers a nested package main instead of claiming its absence', () => {
+  const result = analyze(
+    project(
+      "require('./lib')",
+      {},
+      {
+        'lib/package.json': '{"main":"custom.js"}',
+        'lib/custom.js': 'module.exports = {}',
+      },
+    ),
+    target,
+  )
+  assert.ok(result.findings.length > 0)
+  assert.ok(result.findings.every((f) => f.confidence === 'uncertain'))
+})
+
+test('a target without guaranteed syntax detection needs review for implicit ESM', () => {
+  for (const node of ['18', '22', null])
+    assert.ok(
+      analyze(project("import 'node:fs'"), { ...target, node }).findings.some(
+        (f) => f.confidence === 'uncertain',
+      ),
+    )
+  assert.deepEqual(check("import 'node:fs'"), [])
+})
+test('only genuine version declarations survive command and lockfile examples', () => {
+  const sample = project(
+    '',
+    {},
+    {
+      'README.md': [
+        'Use `Node.js 22` and `npm 10`.',
+        'Reads npm v2 and v3 lockfiles.',
+        'Also accepts npm 2/3 locks and npm v3 package-lock.json files.',
+        'Example: `tool --target-node 19 --target-npm 8`.',
+        '~~~sh',
+        'echo Node 20 npm 9',
+        'npm ci',
+        'npm start',
+        '~~~',
+      ].join('\n'),
+    },
+  )
+  const result = analyze(sample, target)
+  assert.deepEqual(
+    result.contract.requirements.map((r) => [r.tool, r.line, r.result]),
+    [
+      ['node', 1, 'conflict'],
+      ['npm', 1, 'conflict'],
+    ],
+  )
+  assert.deepEqual(
+    result.findings
+      .filter((f) => f.confidence === 'confirmed')
+      .map((f) => f.code),
+    ['node_conflict', 'npm_conflict'],
+  )
+})
+test('JSON resolution distinguishes import, dynamic import and createRequire', () => {
+  for (const program of [
+    "import data from './value.json?raw#x' with {type:'json'}",
+    "export {default as value} from './value.json' with {type:'json'}",
+    "import('./value.json', {with:{type:'json'}})",
+    "import {createRequire} from 'module'; const load=createRequire(import.meta.url); load('./value')",
+  ])
+    assert.deepEqual(check(program, {}, { 'value.json': 'false' }), [], program)
+})
+test('wrong JSON attributes, named exports and bad bytes cannot complete', () => {
+  for (const [program, json] of [
+    ["import './x.json' with {type:'js'}", '{}'],
+    ["import {x} from './x.json' with {type:'json'}", '{"x":1}'],
+    ["import('./x.json', options)", '{}'],
+    ["import('./x.json')", '[]'],
+    ["import './x.json' with {type:'json'}", '{'],
+  ]) {
+    const { findings } = analyze(
+      project(program, {}, { 'x.json': json }),
+      target,
+    )
+    assert.equal(findings.length, 1, program)
+    assert.equal(findings[0].confidence, 'uncertain')
+    assert.equal(findings[0].path, json === '{' ? 'x.json' : 'app.js')
+  }
+})
+test('ESM does not search a directory and CommonJS respects file and index precedence', () => {
+  const extra = {
+    'sub/index.json': 'malformed',
+    'sub/index.js': 'module.exports = {}',
+  }
+  assert.deepEqual(check("import './sub'", {}, extra), ['local_import_missing'])
+  assert.deepEqual(check("require('./sub/')", {}, extra), [])
+  assert.deepEqual(
+    check("require('./sub')", {}, { ...extra, 'sub.json': '[' }),
+    ['invalid_json'],
+  )
+  assert.deepEqual(check("require('./sub')", {}, { 'sub/index.json': '[' }), [
+    'invalid_json',
+  ])
+})

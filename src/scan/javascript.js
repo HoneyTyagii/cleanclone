@@ -13,7 +13,6 @@ const literal = (node) => (node?.type === 'Literal' ? node.value : undefined)
 const identifier = (node) =>
   node?.type === 'Identifier' ? node.name : undefined
 
-// A single imported HTTP factory, a rejecting guard and one unconditional response.
 function binds(ast, name) {
   return ast.body.some(
     (n) =>
@@ -23,9 +22,97 @@ function binds(ast, name) {
           identifier(d.id) === name ||
           d.id.properties?.some((p) => identifier(p.value) === name),
       ) ||
-      n.specifiers?.some((s) => identifier(s.local) === name),
+      (n.type === 'ImportDeclaration' &&
+        n.specifiers.some((s) => identifier(s.local) === name)),
   )
 }
+
+// Node 24 tries CommonJS first for ambiguous .js files. import() alone
+// doesn't select ESM, but lexical declarations of wrapper names do.
+const wrapper = new Set([
+  'require',
+  'exports',
+  'module',
+  '__filename',
+  '__dirname',
+])
+function wrapperBinding(pattern) {
+  switch (pattern.type) {
+    case 'Identifier':
+      return wrapper.has(pattern.name)
+    case 'ObjectPattern':
+      return pattern.properties.some((p) => wrapperBinding(p.value ?? p))
+    case 'ArrayPattern':
+      return pattern.elements.some((p) => p && wrapperBinding(p))
+    case 'AssignmentPattern':
+      return wrapperBinding(pattern.left)
+    case 'RestElement':
+      return wrapperBinding(pattern.argument)
+    default:
+      return false
+  }
+}
+function parseSource(files, path, type) {
+  const read = (sourceType) =>
+    parse(files.get(path), {
+      ecmaVersion: 'latest',
+      locations: true,
+      sourceType,
+      allowHashBang: true,
+    })
+  if (path.endsWith('.mjs')) return read('module')
+  if (path.endsWith('.cjs')) type = 'commonjs'
+  else {
+    if (!path.endsWith('.js')) throw Error()
+    // Nested packages are outside the standalone profile. Never infer
+    // their format from the root package.
+    for (let dir = posix.dirname(path); dir !== '.'; dir = posix.dirname(dir))
+      if (files.has(dir + '/package.json')) throw Error()
+  }
+  if (type === 'module') return read('module')
+  if (type !== undefined && type !== 'commonjs') throw Error()
+  try {
+    const ast = read('commonjs')
+    if (
+      !ast.body.some(
+        (n) =>
+          (n.type === 'ClassDeclaration' && wrapperBinding(n.id)) ||
+          (n.type === 'VariableDeclaration' &&
+            n.kind !== 'var' &&
+            n.declarations.some((d) => wrapperBinding(d.id))),
+      )
+    )
+      return ast
+    throw Error()
+  } catch (error) {
+    if (type === 'commonjs') throw error
+    return read('module')
+  }
+}
+
+// JSON modules export only default. Accept literal attributes on static
+// imports/re-exports and the corresponding literal dynamic import options.
+function jsonImport(node) {
+  if (node.type === 'CallExpression') return true
+  const key = (p) => !p.computed && (identifier(p.key) ?? literal(p.key))
+  let attrs = node.attributes
+  if (node.type === 'ImportExpression') {
+    const options = node.options?.properties
+    if (options?.length !== 1 || key(options[0]) !== 'with') return false
+    attrs = options[0].value.properties
+  }
+  return (
+    attrs?.length === 1 &&
+    key(attrs[0]) === 'type' &&
+    literal(attrs[0].value) === 'json' &&
+    !node.specifiers?.some((s) => {
+      const name = s.type === 'ExportSpecifier' ? s.local : s.imported
+      return name && (identifier(name) ?? literal(name)) !== 'default'
+    })
+  )
+}
+
+// A single imported HTTP factory, a rejecting guard and one unconditional response.
 function response(ast, contract) {
   if (binds(ast, 'JSON') || binds(ast, 'Number') || binds(ast, 'process'))
     return
@@ -190,7 +277,9 @@ function loaderBase(anchor, path, ast) {
     n.object.property.name === 'meta'
   if (
     meta(anchor) ||
-    (identifier(anchor) === '__filename' && !binds(ast, '__filename'))
+    (ast.sourceType === 'script' &&
+      identifier(anchor) === '__filename' &&
+      !binds(ast, '__filename'))
   )
     return posix.dirname(path)
   if (
@@ -217,12 +306,22 @@ function loaderBase(anchor, path, ast) {
   return resolved.endsWith('/') ? resolved : posix.dirname(resolved)
 }
 
-export function inspectSources(ctx, entry, declared, self, imports) {
+export function inspectSources(
+  ctx,
+  entry,
+  declared,
+  { name: self, imports, type },
+) {
   const { files, contract, issue } = ctx
   let entryAst,
     serializerChanged = false
   const queue = [entry],
     visited = new Set()
+  // require(esm) is synchronous. Only static ESM edges propagate a
+  // dependency's top-level await. Dynamic import returns a promise.
+  const required = new Set()
+  const dependencies = new Map()
+  const asynchronous = new Map()
   const env = new Set(),
     undocumented = new Set()
   const examples = new Set(
@@ -252,29 +351,39 @@ export function inspectSources(ctx, entry, declared, self, imports) {
     }
     let ast
     try {
-      if (!/\.[cm]?js$/.test(path)) throw Error()
-      ast = parse(files.get(path), {
-        ecmaVersion: 'latest',
-        locations: true,
-        sourceType: 'module',
-        allowHashBang: true,
-        allowReturnOutsideFunction: true,
-      })
+      ast = parseSource(files, path, type)
     } catch (err) {
       issue(
         'source_unparsed',
         'module',
         path,
         err.loc?.line ?? 1,
-        'Unsupported source or syntax',
-        'Review the entry and parser support.',
+        'Unsupported source, syntax or module format',
+        'Check the extension and package type against Node module syntax.',
         true,
       )
       continue
     }
+    if (
+      path.endsWith('.js') &&
+      !type &&
+      ast.sourceType === 'module' &&
+      !ctx.syntaxDetection
+    )
+      issue(
+        'unsupported_import',
+        'module',
+        path,
+        1,
+        'Target may not detect ES module syntax in an untyped .js file',
+        'Set package type to module or use an .mjs extension.',
+        true,
+      )
     if (path === entry) entryAst = ast
     const loaders = new Map()
-    if (!binds(ast, 'require')) loaders.set('require', posix.dirname(path))
+    const unbound = new Set([...wrapper].filter((name) => !binds(ast, name)))
+    if (unbound.has('require') && ast.sourceType === 'script')
+      loaders.set('require', posix.dirname(path))
     const factories = new Set()
     const jsonNames = new Set(['JSON'])
     function jsonObject(node) {
@@ -363,32 +472,26 @@ export function inspectSources(ctx, entry, declared, self, imports) {
         }
       }
     }
-    function reference(node, spec, parents, directory = posix.dirname(path)) {
-      if (
-        parents.some(
-          (p) =>
-            p.type === 'LogicalExpression' &&
+    function unreachable(parents) {
+      return parents.some(
+        (p) =>
+          (p.type === 'LogicalExpression' &&
             p.operator === '&&' &&
             literal(p.left) === false &&
-            parents.includes(p.right),
-        )
+            parents.includes(p.right)) ||
+          (p.type === 'IfStatement' &&
+            literal(p.test) === false &&
+            parents.includes(p.consequent)),
       )
-        return
+    }
+    function reference(node, spec, parents, directory = posix.dirname(path)) {
+      if (unreachable(parents)) return
       const line = node.loc.start.line
       const uncertain = parents.some((p) =>
         /Function|TryStatement|IfStatement|ConditionalExpression|LogicalExpression|SwitchCase|Loop|WhileStatement|ForStatement/.test(
           p.type,
         ),
       )
-      if (
-        parents.some(
-          (p) =>
-            p.type === 'IfStatement' &&
-            literal(p.test) === false &&
-            parents.includes(p.consequent),
-        )
-      )
-        return
       if (typeof spec !== 'string')
         return issue(
           'dynamic_import',
@@ -437,10 +540,29 @@ export function inspectSources(ctx, entry, declared, self, imports) {
       }
       if (spec.startsWith('./') || spec.startsWith('../')) {
         const base = posix.join(directory, spec)
-        const candidates =
-          node.type === 'CallExpression'
-            ? [base, base + '.js', base + '.json', base + '/index.js']
-            : [base]
+        const candidates = [base]
+        if (node.type === 'CallExpression') {
+          if (!spec.endsWith('/'))
+            candidates.push(base + '.js', base + '.json', base + '.node')
+          if (
+            !candidates.some((file) => files.has(file)) &&
+            files.has(posix.join(base, 'package.json'))
+          )
+            return issue(
+              'unsupported_import',
+              'module',
+              path,
+              line,
+              'Package directory requires main resolution',
+              'Review the package entry point.',
+              true,
+            )
+          candidates.push(
+            ...['index.js', 'index.json', 'index.node'].map((file) =>
+              posix.join(base, file),
+            ),
+          )
+        }
         const found = candidates.find((p) => files.has(p))
         if (!found)
           issue(
@@ -454,18 +576,60 @@ export function inspectSources(ctx, entry, declared, self, imports) {
               base.startsWith('../') ||
               candidates.some(excludedPath),
           )
-        else if (!found.endsWith('.json')) {
-          if (uncertain)
+        else if (uncertain)
+          issue(
+            'conditional_import',
+            'module',
+            path,
+            line,
+            'Conditional local import',
+            'Review reachability.',
+            true,
+          )
+        else if (found.endsWith('.json')) {
+          if (!jsonImport(node))
             issue(
-              'conditional_import',
+              'unsupported_import',
               'module',
               path,
               line,
-              'Conditional local import',
-              'Review reachability.',
+              'Missing or unsupported JSON import attributes or bindings',
+              'Use the default JSON export with { type: "json" }.',
               true,
             )
-          else queue.push(found)
+          if (!visited.has(found)) {
+            visited.add(found)
+            try {
+              JSON.parse(files.get(found))
+            } catch {
+              issue(
+                'invalid_json',
+                'module',
+                found,
+                1,
+                'Malformed JSON module',
+                'Correct the imported JSON syntax.',
+                true,
+              )
+            }
+          }
+        } else {
+          if (node.attributes?.length || node.options)
+            issue(
+              'unsupported_import',
+              'module',
+              path,
+              line,
+              'Unexpected import attributes for JavaScript',
+              'Check the target file type and import attributes.',
+              true,
+            )
+          if (node.type === 'CallExpression') required.add(found)
+          else if (node.type !== 'ImportExpression') {
+            if (!dependencies.has(path)) dependencies.set(path, new Set())
+            dependencies.get(path).add(found)
+          }
+          queue.push(found)
         }
         return
       }
@@ -528,7 +692,32 @@ export function inspectSources(ctx, entry, declared, self, imports) {
         )
       }
     }
+    function recordAwait(n, parents) {
+      if (n.type === 'ForOfStatement' && !n.await) return
+      if (!parents.some((p) => p.type.includes('Function')))
+        asynchronous.set(path, n.loc.start.line)
+    }
     ancestor(ast, {
+      AwaitExpression: recordAwait,
+      ForOfStatement: recordAwait,
+      Identifier(n, parents) {
+        if (
+          !unbound.has(n.name) ||
+          ast.sourceType !== 'module' ||
+          parents.at(-2)?.operator === 'typeof' ||
+          unreachable(parents)
+        )
+          return
+        issue(
+          'unsupported_import',
+          'module',
+          path,
+          n.loc.start.line,
+          'ES modules do not supply a ' + n.name + ' binding',
+          'Check local bindings and use ES module equivalents or createRequire(import.meta.url).',
+          true,
+        )
+      },
       ImportDeclaration: from,
       ExportNamedDeclaration: from,
       ExportAllDeclaration: from,
@@ -591,6 +780,21 @@ export function inspectSources(ctx, entry, declared, self, imports) {
           )
       },
     })
+  }
+  // Set iteration includes newly added dependencies and terminates on cycles.
+  for (const path of required) {
+    if (asynchronous.has(path))
+      issue(
+        'unsupported_import',
+        'module',
+        path,
+        asynchronous.get(path),
+        'A required module graph contains top-level await',
+        'Use dynamic import for asynchronous ES modules.',
+        true,
+      )
+    for (const dependency of dependencies.get(path) ?? [])
+      required.add(dependency)
   }
   // Imported modules can also replace the global serializer.
   function checkResponse(path) {

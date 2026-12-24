@@ -32,6 +32,9 @@ function instructions(ctx) {
   for (const token of markdown.parse(readme, {})) {
     if (!token.map || !['fence', 'code_block', 'inline'].includes(token.type))
       continue
+    if (token.type !== 'inline')
+      for (let line = token.map[0]; line < token.map[1]; line++)
+        ctx.codeLines.add(line)
     const start = token.map[0] + (token.type === 'fence' ? 1 : 0)
     for (const [i, raw] of token.content.split('\n').entries()) {
       const line = start + i + 1
@@ -239,19 +242,35 @@ function environment(ctx, pkg, target) {
   const term =
     /\s*(\|\||or\b|[<>~=^]+|-(?=\s)|v?\d+(?:\.(?:\d+|x|\*)){0,2}(?:-[\w-]+(?:\.[\w-]+)*)?(?:\+[\w-]+(?:\.[\w-]+)*)?|\*)/iy
   for (const [i, line] of readme.split('\n').entries()) {
-    for (const m of line.matchAll(
-      /\b(node(?:\.js)?|npm)\s+(?=(?:[<>~=^]+\s*)?v?\d)/gi,
+    if (ctx.codeLines.has(i)) continue
+    // Keep inline prerequisites such as `Node.js 24`, but ignore version
+    // arguments inside example commands and hyphenated CLI options.
+    const prose = line.replace(/`([^`]+)`/g, (span, text) =>
+      /^(?:\$\s*|(?:node|npm|npx|nvm|docker|curl)\s+(?![<>~=^v\d]))/i.test(text)
+        ? ' '
+        : span,
+    )
+    for (const m of prose.matchAll(
+      /(?<![\w./-])(node(?:\.js)?|npm)\s+(?=(?:[<>~=^]+\s*)?v?\d)/gi,
     )) {
       let end = m.index + m[0].length
       const tokens = []
       while (tokens.length < 200) {
         term.lastIndex = end
-        const token = term.exec(line)
+        const token = term.exec(prose)
         if (!token) break
         end = term.lastIndex
         tokens.push(/^or$/i.test(token[1]) ? '||' : token[1])
       }
-      const tail = line.slice(end)
+      const tail = prose.slice(end)
+      // npm's lockfileVersion numbers describe metadata, not the CLI.
+      if (
+        m[1].toLowerCase() === 'npm' &&
+        /^(?:\s*(?:\/|,|and\b)\s*v?\d+)*[`*]*\s+(?:package-)?locks?(?:files?)?\b/i.test(
+          tail,
+        )
+      )
+        continue
       if (tokens.at(-1) === '||' && /^\s+(higher|newer|later)\b/i.test(tail)) {
         tokens.pop()
         tokens.unshift('>=')
@@ -458,7 +477,18 @@ export function analyze({ files, source }, target) {
       true,
     )
   }
-  const ctx = { files, readme, doc, contract, issue, json, line }
+  const ctx = {
+    files,
+    readme,
+    doc,
+    contract,
+    issue,
+    json,
+    line,
+    codeLines: new Set(),
+    syntaxDetection:
+      target.node && semver.subset(target.node, '^20.19.0 || >=22.7.0'),
+  }
   instructions(ctx)
   if (!files.has(manifest)) {
     issue(
@@ -572,7 +602,7 @@ export function analyze({ files, source }, target) {
   else {
     contract.entry = match[1]
     const declared = new Set(groups.flatMap((k) => Object.keys(pkg[k] ?? {})))
-    inspectSources(ctx, match[1], declared, pkg.name, pkg.imports)
+    inspectSources(ctx, match[1], declared, pkg)
   }
   return { findings, contract }
 }
