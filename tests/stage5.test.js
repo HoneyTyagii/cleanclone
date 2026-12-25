@@ -270,3 +270,84 @@ for (const name of ['stale-script', 'bad-health']) {
     },
   )
 }
+
+for (const [label, prose, before] of [
+  ['bare choice', '200 or 503.'],
+  ['negated assumption', 'Never assume 200.'],
+  ['standalone status', '503 is sufficient.'],
+  ['bare alternative', 'A 503 is also acceptable.'],
+  ['alternate route', 'Alternatively check GET /status and expect 503.'],
+  ['alternate range', 'Any 2xx status is acceptable.'],
+  ['inverted claim', '200 is forbidden.'],
+  ['different status in prose', 'The service can also send 503.'],
+  ['equivalent outcome', 'A 503 works too.'],
+  ['incidental negation', 'If the database is not running, accept 503.'],
+  ['rejected status', 'Reject 200.'],
+  ['inverted decision', 'Treat 200 as an error.'],
+  ['contradictory interpretation', 'An HTTP 200 response means failure.'],
+  ['split status list', 'Allowed status codes:\n\n- 200\n- 503'],
+  ['negated success', 'Never expect a 200 response.'],
+  ['other section', '## Deployment\n\nThe readiness endpoint must return 204.'],
+  ['multiple allowed statuses', 'Valid responses include 200, 202 and 503.'],
+  ['formatted alternative', 'An **HTTP 502** counts as success.'],
+  ['wrapped negation', 'The health check should\nnot return 200.'],
+  ['negation after status', 'A 200 response is not expected.'],
+  ['separate list item', '## Accepted statuses\n\n- 200\n- 201'],
+  ['different paragraph before GET', 'The expected status is 202.', true],
+  [
+    'conflict in troubleshooting',
+    '## Troubleshooting\n\nFor readiness, also accept 503.',
+  ],
+  ['two paragraphs', '## Readiness\n\nAccept either response.\n\n200 or 503.'],
+  ['rejected health check', 'Do not use this health check for readiness.'],
+]) {
+  test('A1 cross-paragraph rejection: ' + label, (t) => {
+    const doc = before ? prose + '\n\n' + readme : readme + '\n' + prose + '\n'
+    const dir = temp(t)
+    fs.cpSync(base, dir, { recursive: true })
+    fs.writeFileSync(join(dir, 'README.md'), doc)
+    const scan = inspect(doc)
+    const result = cli('verify', dir, '--image', 'a'.repeat(64), '--plan')
+    const r = JSON.parse(result.stdout)
+    assert.equal(result.status, 2)
+    assert.equal(r.verdict, 'blocked')
+    assert.deepEqual(r.runs, [])
+    assert.deepEqual(r.plans, {})
+    assert.equal(r.candidate, null)
+    assert.equal(r.reason, 'lifecycle_unsupported')
+    for (const report of [scan, r]) {
+      assert.ok(report.findings.some((f) => f.code === 'health_ambiguous'))
+      assert.equal(report.contract.status, undefined)
+      assert.equal(report.contract.path, undefined)
+    }
+  })
+}
+
+for (const prose of [
+  '## Troubleshooting\n\nIf HTTP 503 appears, check the logs and retry.',
+  '## Troubleshooting\n\nIf HTTP 503 occurs, you should restart the service.',
+  '## Troubleshooting\n\nIf the health check fails, inspect the logs.',
+  'HTTP 503 should not be accepted.',
+  'If /health returns HTTP 503, retry after startup.',
+  '## Troubleshooting\n\nIf you see HTTP 503, check logs or restart.',
+  '## Troubleshooting\n\nGET /missing returns HTTP 404.',
+  '## Errors\n\nHTTP 404 means the requested route does not exist.',
+  '## Troubleshooting\n\nThe proxy may return HTTP 502 during startup.',
+  '## Login\n\nExpect HTTP 401 from /login without credentials.',
+  'A 503 response is not acceptable.',
+  'Readiness requires HTTP 200.',
+  'Allow 500 ms between retries.',
+  '## Notes\n\nThe status page lists 200 active users.',
+]) {
+  test(
+    'A1 preserves consistent instructions with ' + prose.split('\n').at(-1),
+    (t) => {
+      const dir = temp(t)
+      fs.cpSync(base, dir, { recursive: true })
+      const doc = readme + '\n' + prose + '\n'
+      fs.writeFileSync(join(dir, 'README.md'), doc)
+      assert.deepEqual(inspect(doc).findings, [])
+      assert.equal(prepare(dir, {}).baseline.contract.status, 200)
+    },
+  )
+}

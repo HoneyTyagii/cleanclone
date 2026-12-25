@@ -145,4 +145,29 @@ The serial suite included round one. Two further runs of the [five workflows](..
 
 An extracted rehearsal installed 34 locked packages with scripts disabled and an empty npm cache. The ordinary and browser suites passed again, and both artifacts rebuilt byte for byte. Repeated tests do not increase the totals. Dependency audit reported zero vulnerabilities. The revised public inventory contains 112 paths, including this review, the shared filter and the new test file.
 
-**Engineering verdict — all nine findings resolved within the closed profile.** Local tests use reviewed synthetic inputs. Hosted capability inventory provides no trusted execution evidence. Independent release qualification and the owner decisions described above remain outstanding.
+**Initial retest verdict at `c2151b6` — superseded for A1.** The first retest passed its eight ambiguous cases. The follow-up below reopened A1. Local tests use reviewed synthetic inputs. Hosted capability inventory provides no trusted execution evidence. Independent release qualification and the owner decisions described above remain outstanding.
+
+## A1 follow-up after independent acceptance
+
+**25 December 2026.** The first correction checked the entire GET line, counted explicit HTTP labels and recognized a few line prefixes. It overlooked unlabelled status expectations elsewhere in the README. Counting labels also made a single error example look like a competing requirement.
+
+To reproduce, copy the healthy project to a temporary directory. Append a blank line and one statement below to a fresh copy of its README. Compare `scan --json` and `verify --plan` using the [local verification procedure](m3-verification.md#local-workflow). Planning needs no grant.
+
+| Appended paragraph | First correction at `c2151b6` | Follow-up |
+| --- | --- | --- |
+| A 503 is also acceptable. | Complete scan and a 200-only approval request | Incomplete scan, `health_ambiguous`, blocked before approval |
+| Never expect a 200 response. | Complete scan and a 200-only approval request | Incomplete scan, `health_ambiguous`, blocked before approval |
+| If HTTP 503 appears, check the logs and retry. (under Troubleshooting) | Incorrect ambiguity warning | Complete scan with the original 200 contract |
+| Original affirmative instructions | Complete scan with status 200 | Complete scan with status 200 |
+
+The [parser](../src/scan/analyze.js) takes the contract from the strict GET assertion and checks surrounding Markdown prose in either order. It follows headings, list introductions and soft line breaks. It compares status choices and negations against the required outcome. A troubleshooting heading can contain a conflicting acceptance rule, while an explanation of an unrelated route error can coexist with the primary check. Ambiguity leaves the status and path unset. The existing execution gate requires complete coverage.
+
+Both reported reproductions failed in [permanent tests](../tests/stage5.test.js) before production edits. The first 20 controls exposed 16 failures. Further controls caught additional cases, including an inverted interpretation of status 200 that the intermediate parser misclassified as an error explanation. The final 39 added cases cover 25 rejections and 14 permitted controls. Each rejection checks both analysis and CLI planning, including empty plans, zero attempts and no candidate. A separate 64-case comparison varied paragraph order and line endings. All passed.
+
+The grammar targets simple English readiness statements. It cannot interpret every idiom, arbitrary markup or implied condition. Keep the affirmative GET instruction on one line and review ambiguous requirements manually.
+
+A direct CLI comparison used the reviewed local image and fresh copies on both revisions. The two contradictory inputs previously yielded an actionable baseline digest with `approval_required`. Both now exit 2 with `lifecycle_unsupported` and the specific `health_ambiguous` diagnostic. The blocked reports have empty `plans` and `runs`. The healthy and troubleshooting controls both reached `approval_required` with status 200.
+
+The local retest passed **388 distinct tests** including the original 349. Ordinary tests passed 294/294 with 82.24% line, 88.30% branch and 88.85% function coverage over loaded JavaScript. Offline Playwright passed 21/21 and serial rootless Podman passed 73/73. All three suites recorded zero failures, skips and cancellations. The final interpretation change landed during the independent M1 timer, before the first test using the readiness parser. The pre-run checksum guard stopped the repeat loop after the suite. The final parser and test hashes were checked before both additional rounds.
+
+**Focused verdict — A1 resolved for the tested readiness grammar.** The three rounds reproduced all 15 fixture outcomes under one new environment digest. The 39 distinct final-report attempts confirmed cleanup. The 18 ready attempts spanned 1,033–1,040 ms each. Each of the six mismatches recorded 29 attributed 503 responses. SELinux remained enforcing. Final inspection found zero managed containers, volumes or recovery journals. The 19 original files match the discovery tree. These local test approvals carry no independent release authority.
