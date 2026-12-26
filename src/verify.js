@@ -1,6 +1,11 @@
 import Ajv from 'ajv'
 import schema from './verify.schema.json' with { type: 'json' }
-import { validPhases, verifiedReport } from './evidence.js'
+import {
+  failedReport,
+  validPhases,
+  validTimeline,
+  verifiedReport,
+} from './evidence.js'
 import { operationPlan } from './operation.js'
 import { digest } from './manifest.js'
 import { randomUUID } from 'node:crypto'
@@ -146,6 +151,7 @@ async function evaluate(opts, report, signal) {
     check()
     if (signal.aborted) throw new Blocked('cancelled')
     if (
+      !validTimeline(report.runs) ||
       run?.cleanup !== 'confirmed' ||
       run.approval !== run.executionDigest ||
       run.observedDigest !== report.environmentDigest ||
@@ -225,7 +231,10 @@ export async function verify(args) {
   }
   const [verdict, reason, exitCode] = result
   const output = { ...report, verdict, reason, exitCode }
-  if (exitCode === 0 && !verifiedEvidence(output)) {
+  if (
+    (exitCode === 0 && !verifiedEvidence(output)) ||
+    (exitCode === 1 && !failedReport(output, digest))
+  ) {
     Object.assign(output, {
       verdict: 'inconclusive',
       reason: 'inconsistent_evidence',

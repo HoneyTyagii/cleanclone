@@ -15,6 +15,104 @@ const strings = (x) =>
   object(x) && Object.values(x).every((v) => typeof v === 'string')
 const markdown = new MarkdownIt('commonmark')
 
+// The strict GET assertion supplies the contract. Other prose may contradict
+// it, but cannot supply a replacement status or authorize a different check.
+const healthTopic = /\b(?:readiness|ready|health(?:check)?)\b/i
+const statusTopic = /\b(?:statuses|responses?|codes?)\b/i
+const diagnosticTopic =
+  /\b(?:troubleshooting|errors?|debugging|diagnostics?)\b/i
+
+const outcomeClaim =
+  /\b(?:expect\w*|accept\w*|allow\w*|permit\w*|require\w*|reject\w*|valid|success\w*|pass\w*|ok|alternative\w*|either|instead|optional|counts?|works?|fine|treat)\b/i
+const negative =
+  /\b(?:not|never|no|avoid|reject\w*|fail\w*|forbidden|invalid|unacceptable|unexpected|instead of|\w+n['’]t)\b/i
+
+function conflictsWithReadiness(sentence, section, path, expected) {
+  const subject = healthTopic.test(sentence) || sentence.includes(path)
+  const statuses =
+    sentence.match(
+      /\b[1-5](?:\d{2}|xx)\b(?!\s*(?:ms|milliseconds?|seconds?|users?|requests?|bytes?)\b)/gi,
+    ) ?? []
+  if (!statuses.length)
+    return (
+      subject &&
+      /\b(?:never|not|avoid|\w+n['’]t)\b/i.test(sentence) &&
+      /\b(?:use|check|expect|require|verify|probe)\b/i.test(sentence)
+    )
+
+  // An explicit other route can have its own expected errors. An alternative
+  // check, even on another route, makes the primary task ambiguous.
+  const alternative =
+    /(?:^|\d)\s*or\b|\b(?:alternative\w*|instead|either)\b/i.test(sentence)
+  if (!subject && !alternative && /(?:^|\s)\/[\w-]+/.test(sentence))
+    return false
+  const diagnostic =
+    diagnosticTopic.test(section) ||
+    /\b(?:if|when|retry|troubleshoot|logs?|indicates?|means|during startup)\b/i.test(
+      sentence,
+    )
+  const assertion =
+    alternative ||
+    outcomeClaim.test(sentence) ||
+    /\bnever\b/i.test(sentence) ||
+    /\b(?:must|should)\s+(?:not\s+)?(?:return|send|respond|be)\b/i.test(
+      sentence,
+    )
+  const scoped =
+    subject ||
+    healthTopic.test(section) ||
+    statusTopic.test(section) ||
+    /^\s*(?:an?\s+)?[1-5]\d{2}\b/i.test(sentence) ||
+    /\b(?:http|status|responses?|returns?|respond\w*|sends?|forbidden)\b/i.test(
+      sentence,
+    )
+  if (!scoped && !assertion) return false
+  // A statement that makes the required status a failure contradicts the
+  // contract even in a troubleshooting section.
+  if (statuses.every((status) => Number(status) === expected))
+    return (
+      negative.test(sentence) || /\b(?:optional|error|wrong)\b/i.test(sentence)
+    )
+
+  if (diagnostic && !assertion) return false
+
+  // Only a direct exclusion of a single other status agrees with the contract.
+  // A negation elsewhere in the sentence cannot cancel a conflicting grant.
+  const exclusion =
+    /\b(?:never|do not|don't)\s+(?:expect|accept|allow|return)\s+(?:an?\s+|http\s+)?[1-5]\d{2}$/i
+  const rejected =
+    /\b[1-5]\d{2}(?:\s+response)?\s+(?:is|should|must)\s+(?:not\s+(?:be\s+)?(?:accept(?:ed|able)|valid|allowed|expected)|invalid|unacceptable)$/i
+  return (
+    statuses.length !== 1 ||
+    !(exclusion.test(sentence.trim()) || rejected.test(sentence.trim()))
+  )
+}
+
+function conflictingLine(tokens, assertionLine, path, expected) {
+  let section = ''
+  let listTopic = ''
+  for (const [index, token] of tokens.entries()) {
+    if (token.type !== 'inline') continue
+    // Retain visible emphasis, link and inline code text across soft wraps.
+    const text = token.children
+      .map((child) => (child.type.endsWith('break') ? '\n' : child.content))
+      .join('')
+    if (tokens[index - 1]?.type === 'heading_open') section = text
+    if (token.level === 1)
+      listTopic = text.endsWith(':') && statusTopic.test(text) ? text : ''
+    const start = token.map[0]
+    const prose = text
+      .split('\n')
+      .filter((_, offset) => start + offset !== assertionLine)
+      .join(' ')
+    for (const sentence of prose.split(/[.!?;](?:\s+|$)/))
+      if (
+        conflictsWithReadiness(sentence, listTopic || section, path, expected)
+      )
+        return start + 1
+  }
+}
+
 function instructions(ctx) {
   const { readme, doc, contract, issue } = ctx
   if (!readme)
@@ -29,7 +127,14 @@ function instructions(ctx) {
     )
   const lines = readme.split(/\r?\n/)
   const commands = contract.commands
-  for (const token of markdown.parse(readme, {})) {
+  let prerequisites = false
+  const tokens = markdown.parse(readme, {})
+  for (const [index, token] of tokens.entries()) {
+    if (token.type === 'heading_open')
+      prerequisites =
+        /^(?:(?:system|runtime|software) )?(?:requirements|prerequisites)\s*:?$/i.test(
+          tokens[index + 1]?.content.trim(),
+        )
     if (!token.map || !['fence', 'code_block', 'inline'].includes(token.type))
       continue
     if (token.type !== 'inline')
@@ -40,6 +145,17 @@ function instructions(ctx) {
       const line = start + i + 1
       const text = raw.trim().replace(/^\$\s+/, '')
       if (text.startsWith('#')) continue
+      // Only standalone declarations in prose fences belong to the runtime
+      // pass. Shell examples and command arguments stay excluded.
+      if (
+        prerequisites &&
+        token.type === 'fence' &&
+        /^(?:text|plaintext|txt)?$/i.test(token.info.trim()) &&
+        /^(?:node(?:\.js)?|npm)\s+(?:[<>~=^]+\s*)?v?\d/i.test(raw.trim())
+      ) {
+        ctx.codeLines.delete(line - 1)
+        continue
+      }
       const snippets =
         token.type === 'inline' && text.includes('`')
           ? [...text.matchAll(/`([^`]+)`/g)]
@@ -115,22 +231,36 @@ function instructions(ctx) {
       'Confirm the setup order.',
       true,
     )
+  // Match the entire assertion, never a status buried in arbitrary prose.
+  // The compact GET form is also used by static-only projects.
+  const health =
+    /^(?:Check\s+)?(`?)GET http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})(\/[\w./-]*)\1\.?\s+(?:Expect\s+)?HTTP (\d{3})\s+(?:(?:and|with)\s+(?:the JSON object\s+)?)?`(\{[^`]+\})`\.?$/
+  const primary = lines.find((line) => health.test(line.trim()))
+  const primaryPath = primary && health.exec(primary.trim())[3]
   for (const [i, line] of lines.entries()) {
     if (!/\bGET\s+/.test(line)) continue
-    const m =
-      /GET http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})(\/[\w./-]*)(?=[\s`]).*?HTTP (\d{3})(?!\d).*?`(\{[^`]+\})`/.exec(
+    // A route-specific error example cannot replace the required GET.
+    const errorRoute =
+      /^\s*GET\s+(\/[\w./-]+)\s+returns?\s+HTTP [45]\d{2}\.?\s*$/i.exec(
         line,
-      )
+      )?.[1]
+    if (primaryPath && errorRoute && errorRoute !== primaryPath) continue
+    const m = health.exec(line.trim())
     let expected
     if (m) {
       try {
-        expected = JSON.parse(m[4])
+        expected = JSON.parse(m[5])
       } catch {}
     }
+    const conflict =
+      m && !contract.path && conflictingLine(tokens, i, m[3], +m[4])
     if (
       contract.path ||
       !m ||
-      +m[1] > 65535 ||
+      conflict ||
+      /\b(?:never|do not|don't|avoid)\s*$/i.test(lines[i - 1] ?? '') ||
+      +m[2] < 1 ||
+      +m[2] > 65535 ||
       !object(expected) ||
       !Object.entries(expected).every(
         ([k, v]) => /^\w{1,50}$/.test(k) && typeof v === 'boolean',
@@ -141,17 +271,17 @@ function instructions(ctx) {
         'health_ambiguous',
         'readiness',
         doc,
-        i + 1,
+        conflict || i + 1,
         'Ambiguous GET expectation',
-        'Specify one loopback URL, status and boolean JSON object.',
+        'Specify one affirmative GET with a loopback URL, status and boolean JSON object.',
         true,
       )
       break
     }
     Object.assign(contract, {
-      port: +m[1],
-      path: m[2],
-      status: +m[3],
+      port: +m[2],
+      path: m[3],
+      status: +m[4],
       expected,
       line: i + 1,
     })

@@ -500,3 +500,20 @@ server.listen(8100,'127.0.0.1')
     await checkBody()
   }
 })
+
+test('A2 and A6 impossible imports cannot replace JSON or standalone evidence', async (t) => {
+  const p = await open(t)
+  await p.selectOption('#fixture', '1')
+  for (const name of ['stale-script', 'bad-health']) {
+    const r = JSON.parse(fs.readFileSync('demo/' + name + '.json'))
+    if (r.exitCode === 0) r.runs[1].finished = r.runs[1].started
+    else r.runs[1].responses[0].status = 200
+    await uploadReport(p, r)
+    await p.waitForSelector('#error:not(:empty)')
+    assert.equal(await p.innerText('h1'), 'already-correct')
+    const good = JSON.parse(await exportReport(p, 'json'))
+    const html = await exportReport(p, 'html')
+    assert.equal(good.reason, 'unchanged_verified')
+    assert.deepEqual(JSON.parse(html.match(/id="data">([^<]+)/)[1]).records.Report, good)
+  }
+})

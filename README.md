@@ -166,7 +166,7 @@ npm audit --audit-level=high --include=dev
 
 Use a Git checkout for `check`. Coverage includes the `npm test` suite. Browser tests need Chrome or Playwright Chromium. The manual `npm run test:smoke` needs GitHub access. On a reviewed worker with a private IPv4 interface, run `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration` serially. It exercises resource exhaustion inside containers, failure recovery and controlled network denial. Allow several minutes.
 
-The [M5 baseline](docs/m5-testing-automation.md) passed 273 local tests including 69 Podman tests. [Main CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51081802040) passed 204 hosted tests. Hosted inventory reports trusted verification blocked. See [current rehearsal results](docs/release-readiness.md).
+The [M5 baseline](docs/m5-testing-automation.md) passed 273 local tests including 69 Podman tests. [Main CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51081802040) passed 204 hosted tests. The [Stage 4 retest](docs/system-test-report.md#corrected-measurements) passed 302 locally and 229 on each hosted run. Hosted inventory reports trusted verification blocked. See the [independent review and corrections](docs/independent-review.md#stage-5-resolution-matrix) and [release requirements](docs/release-readiness.md).
 
 ## Troubleshooting
 

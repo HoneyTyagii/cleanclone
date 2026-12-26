@@ -26,7 +26,7 @@ cp.execFile[promisify.custom] = (cmd, args, opts) => {
       )
   }
   const pending = execute(cmd, args, opts)
-  const wrapped = pending.then((result) => {
+  const wrapped = pending.then(async (result) => {
     if (args[1] === 'start' && completed && fault === 'string-controls') {
       const run = JSON.parse(result.stdout)
       run.intact = run.emptyTree = run.listener = 'false'
@@ -44,6 +44,9 @@ cp.execFile[promisify.custom] = (cmd, args, opts) => {
         run.signal = null
         run.outcome = 'service_exited'
       }
+      // The injected full-window traces must fit inside real attempt times.
+      if (fault === 'wrong-body' || (fault === 'mixed' && starts === 3))
+        await new Promise((resolve) => setTimeout(resolve, 15000))
       if (fault === 'wrong-body') {
         run.samples = []
         run.responses = Array.from({ length: 30 }, (_, i) => ({

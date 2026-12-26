@@ -10,7 +10,13 @@ Reuse M1 preflight, journal, ownership, resource controls and output limits. Tra
 
 Use the [setup and CLI examples](../README.md#local-repair-verification). The required image ID names a trusted local scratch image. Run `verify` with a dedicated directory containing only regular, non-executable UTF-8 inputs up to 4 KiB each. Extra directories, including Git metadata, block execution. Scan larger repositories with `scan`.
 
-The executable template in [repair.js](../src/repair.js) fixes the complete program except a numeric HTTP status and one optional bare import. The private manifest must have a simple lowercase name, numeric version and only `start` running `node app.mjs`. The underlying M2 parser must recover a single `npm ci`, an explicit start or missing script, and the loopback health contract. Verification requires exactly one closed Markdown code block with two adjacent command lines. Use a bare fence or mark it `sh`, `bash` or `shell`. Include the complete inline endpoint `GET http://127.0.0.1:3210/health`, HTTP 200 and `{"ok":true}`. Query strings and fragments fall outside this exact service contract. Additional command blocks, shell steps inside the block and unrelated inline code are unsupported. Prose is not a supported command language.
+The executable template in [repair.js](../src/repair.js) fixes the complete program except a numeric HTTP status and one optional bare import. The private manifest must have a simple lowercase name, numeric version and only `start` running `node app.mjs`. The underlying M2 parser must recover a single `npm ci`, an explicit start or missing script, and the loopback health contract. Verification requires exactly one closed Markdown code block with two adjacent command lines. Use a bare fence or mark it `sh`, `bash` or `shell`. Include the complete inline endpoint `GET http://127.0.0.1:3210/health`, HTTP 200 and `{"ok":true}`. Use a single affirmative paragraph on one line, as shown below.
+
+~~~text
+Check `GET http://127.0.0.1:3210/health`. Expect HTTP 200 and `{"ok":true}`.
+~~~
+
+The example shows the paragraph text. Keep it outside the command fence. Alternative statuses, negation, query strings and fragments fall outside this exact service contract. Additional command blocks, shell steps inside the block and unrelated inline code are unsupported. Prose is not a supported command language.
 
 Both corrections use the original and candidate text to generate a unified diff. Before proposing it, apply the diff in memory with zero fuzz and no line-ending conversion. Require byte equality with the candidate and equality of the entire file map. The original directory stays read-only.
 

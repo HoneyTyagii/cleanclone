@@ -66,8 +66,13 @@ function reviewInstructions(text, lines, contract) {
   const health = lines[contract.line - 1]
   requireClosed(
     health?.includes('`' + endpoint + '`') &&
-      health.match(/\bGET\s+/g)?.length === 1 &&
-      health.match(/\bHTTP\s+\d+/g)?.length === 1,
+      tokens.some(
+        (t) =>
+          t.type === 'inline' &&
+          t.map[0] === contract.line - 1 &&
+          t.map[1] === contract.line &&
+          t.content === health.trim(),
+      ),
   )
   for (const token of tokens) {
     if (token.type !== 'inline') continue

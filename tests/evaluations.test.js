@@ -170,3 +170,12 @@ for (const [label, mutate] of [
     assert.throws(() => validate(report))
   })
 }
+
+for (const name of ['stale-script', 'bad-health']) {
+  test('A2 current-format external gate rejects impossible probe timing for ' + name, () => {
+    const { report, validate } = vector(name)
+    validate(report)
+    report.runs[1].finished = report.runs[1].started
+    assert.throws(() => validate(report))
+  })
+}
