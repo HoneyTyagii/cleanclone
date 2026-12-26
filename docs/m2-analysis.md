@@ -17,7 +17,7 @@ The [version 1 schema](../src/scan/schema.json) describes static reports. Each c
 - Inspect npm lockfile v3 and older v2 root metadata, direct versions and shrinkwrap precedence. A missing lock blocks npm ci. Lock generation requires separate approval and is unavailable in scan. Registry availability, transitive integrity, alias resolution and install feasibility remain outside static coverage.
 - Follow literal JavaScript imports, re-exports and simple require calls from a direct Node entry. Exclude built-ins and self-references. Follow simple package-relative aliases and flag unresolved mappings. Treat dynamic or conditional references conservatively. Coverage is limited for custom loaders, generated files, unusual module resolution, code flow, frameworks and environment indirection.
 - Compare direct process.env reads and simple destructuring with example assignments and documented names. A missing example is uncertain. The scanner records numeric PORT fallbacks. It checks a narrow GET contract with loopback URL, status and boolean JSON on one line against a single Node HTTP server with a literal rejecting guard and constant response. Runtime behavior always needs separate verification.
-- A complete scan describes the supported rules. It confers no execution authorization. The [M1 amendment](m1-amendment.md) continues to restrict execution to the closed synthetic control.
+- A complete scan describes the supported rules. It confers no execution authorization. See the [M1 diagnostic control](m1-amendment.md) and the separate [M3 local verification profile](m3-verification.md).
 
 ## Local results on 17 December 2026
 

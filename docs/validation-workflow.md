@@ -2,7 +2,7 @@
 
 > The [M1 amendment](m1-amendment.md) covers the synthetic control. The [M3 amendment](m3-verification.md) allows normal npm lifecycle execution for a second closed local template with operation-specific approvals. General project execution remains blocked.
 
-All results below are expectations for future tests. Static analysis ends with findings and coverage. Only trusted local execution can establish readiness.
+The sequence below defines expected behavior. Compare it with the [measured results](release-readiness.md#stage-5-results). Static analysis ends with findings and coverage. Only trusted local execution can establish readiness.
 
 ## Sequence for a proposed repair
 
