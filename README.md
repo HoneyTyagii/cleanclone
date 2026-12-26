@@ -3,11 +3,11 @@
 [![Main branch checks](https://github.com/HoneyTyagii/cleanclone/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/HoneyTyagii/cleanclone/actions/workflows/ci.yml)
 [![Manual public snapshot smoke](https://github.com/HoneyTyagii/cleanclone/actions/workflows/smoke.yml/badge.svg?branch=main)](https://github.com/HoneyTyagii/cleanclone/actions/workflows/smoke.yml)
 
-**Would a new contributor get a working service by following your README?** CleanClone checks Node.js setup instructions against the files in a local project or public GitHub snapshot. It points to the failing step, explains the evidence and suggests a correction.
+**CleanClone finds broken Node.js setup instructions before a new contributor hits them.** Scan a local project or a public GitHub revision to see which README step conflicts with the code, where to look and what to change.
 
-For a [restricted local service](#local-repair-verification), CleanClone can reproduce the failure and test an approved change twice in fresh rootless containers. A server that starts but returns HTTP 503 still fails.
+For a [restricted local service](#local-repair-verification), CleanClone reproduces the failure and tests an approved repair in two fresh rootless containers. Both must meet the original HTTP contract. Public repositories receive static analysis only.
 
-[Quick start](#quick-start) · [60-second walkthrough](docs/release-readiness.md#60-second-walkthrough) · [Security model](docs/security-model.md) · [Release status](docs/release-readiness.md)
+[Quick start](#quick-start) · [60-second walkthrough](docs/release-readiness.md#60-second-walkthrough) · [CLI and JSON reference](docs/architecture.md#cli-reference) · [Security model](docs/security-model.md) · [Test evidence](docs/release-readiness.md#stage-5-results)
 
 ![Recorded broken startup showing the failed baseline, two clean passes and the one-line README diff](docs/screenshots/m4-desktop.png)
 
@@ -17,7 +17,14 @@ For a [restricted local service](#local-repair-verification), CleanClone can rep
 
 **Have the prepared demo?** Open `index.html` directly in a browser. Select **Guided demo** on **Broken startup**. The five recorded examples work offline, with no install or server.
 
-**From source**, use Linux with Node.js 24 and npm 11. From the CleanClone directory, install the tool's locked dependencies and build the viewer.
+**From source**, use Linux with Node.js 24 and npm 11. Start in the extracted `cleanclone/` directory or clone the repository first.
+
+```sh
+git clone https://github.com/HoneyTyagii/cleanclone.git
+cd cleanclone
+```
+
+Install CleanClone’s locked dependencies and build the viewer.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -48,7 +55,11 @@ The README asks for a script that the manifest never defines. The [recorded prop
 +npm start
 ```
 
-The original launch exited 1. After approval, both clean copies returned HTTP 200 with `{"ok":true}` at `GET http://127.0.0.1:3210/health`. Each sustained three attributed responses spanning at least one second. The original files stayed intact.
+The original launch exited 1. After approval, each clean copy returned three HTTP 200 responses with `{"ok":true}` at `GET http://127.0.0.1:3210/health`. The probes identified the service as the listener and spanned 1,040 ms and 1,034 ms respectively. Both runs confirmed cleanup. The checkout stayed intact.
+
+**What if the service starts but fails its health check?** In the [failed recording](demo/bad-health.json), the same command change let the service launch. Each fresh run returned 29 HTTP 503 responses. CleanClone rejected the repair with `status_mismatch`.
+
+![First four attributed 503 responses in the failed service’s first repair run](docs/screenshots/http-503.png)
 
 | Recorded scenario | What to inspect |
 | --- | --- |
@@ -67,7 +78,7 @@ node src/cli.js scan examples/already-correct --target-node 22 --target-npm 11
 node src/cli.js scan https://github.com/octocat/Hello-World --ref 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d
 ```
 
-The final example resolves a public README-only repository and returns incomplete coverage. GitHub access is unauthenticated and static only. CleanClone reads bounded snapshots without installing target packages or executing repository commands.
+Run the examples separately. Both local scans exit 1. The first finds a broken launch and a health mismatch. The second reports `node_conflict` because the README specifies Node 24. The pinned public repository contains only a README and returns incomplete coverage (exit 2). GitHub access is unauthenticated and static only. CleanClone reads bounded snapshots without installing target packages or executing repository commands.
 
 The scanner targets a single npm package. It checks README commands, npm v2/v3 locks, direct JavaScript imports, runtime constraints, environment names and simple HTTP contracts. Workspaces, generated configuration, complex loaders and ambiguous commands can produce incomplete results. See [analysis limits](docs/m2-analysis.md).
 
@@ -166,7 +177,7 @@ npm audit --audit-level=high --include=dev
 
 Use a Git checkout for `check`. Coverage includes the `npm test` suite. Browser tests need Chrome or Playwright Chromium. The manual `npm run test:smoke` needs GitHub access. On a reviewed worker with a private IPv4 interface, run `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration` serially. It exercises resource exhaustion inside containers, failure recovery and controlled network denial. Allow several minutes.
 
-The [M5 baseline](docs/m5-testing-automation.md) passed 273 local tests including 69 Podman tests. [Main CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51081802040) passed 204 hosted tests. The [Stage 4 retest](docs/system-test-report.md#corrected-measurements) passed 302 locally and 229 on each hosted run. Hosted inventory reports trusted verification blocked. See the [independent review and corrections](docs/independent-review.md#stage-5-resolution-matrix) and [release requirements](docs/release-readiness.md).
+At the [Stage 5 merge](https://github.com/HoneyTyagii/cleanclone/pull/9), **388 local tests passed** including 73 rootless Podman tests. [Main CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51900883775) passed **315 tests** and reported trusted execution blocked. The hosted count overlaps the local total. See [coverage, replay results and exclusions](docs/release-readiness.md#stage-5-results) and [contribution guidelines](AGENTS.md).
 
 ## Troubleshooting
 

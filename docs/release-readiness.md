@@ -1,20 +1,43 @@
 # CleanClone release readiness
 
-**Local rehearsal · 22 December 2026.** This preview is based on M5 merge `4afce53aad200710ff1ffd80923130b5dcd21e10` plus the M6 working changes. Use the generated checksums to identify the rehearsal. A final revision, license decision and independent execution authorization are outstanding.
+**Engineering preview.** CleanClone checks whether someone following a Node.js README can reach the promised response. A contributor gets a file, line and next step. A maintainer gets a reviewable diff and, for an eligible local service, evidence from the original failure and two independent replays.
+
+The README defines the success condition before any repair. A one-line fix may make a process start while its endpoint still fails. CleanClone keeps the original check, ties responses to the service and rejects conflicting instructions before approval. The narrow local template preserves npm lifecycle behavior and excludes arbitrary delegation. Public GitHub analysis stays static. [Design trade-offs](technical-decisions.md) · [Execution limits](m3-verification.md)
 
 ## 60-second walkthrough
 
-Open the prepared `index.html` in Chrome. Leave **Broken startup** selected. The viewer replays evidence recorded on 19 December. It performs no installs or live checks.
+Open `dist/index.html` after the [quick start](../README.md#quick-start), or open the prepared `index.html` offline. Start on **Broken startup**. The [recordings](m4-dashboard.md#demo-and-evidence) come from 19 December 2026. The viewer performs no live execution.
 
-| Time | Action and narration |
-| --- | --- |
-| 0–10 s | Open **Guided demo**. “The README asks a new contributor to run a script that no longer exists. The original launch exits 1.” |
-| 10–22 s | Advance to **Proposed repair**. “The manifest already defines start. Change one README line and preserve the health check. Approval binds the proposed bytes and commands to a reviewed worker.” |
-| 22–38 s | Step through **Repair run 1** and **Repair run 2**. “Each copy starts clean. Both runs attribute three HTTP 200 responses to the service, check the JSON body and confirm cleanup.” |
-| 38–48 s | Show **Final verdict**, then close the guide. “A second pass checks whether the fix depends on state left by the first.” |
-| 48–60 s | Choose **Failed HTTP readiness**, open **Verification**, then expand **Repair run 1** to show the HTTP 503 responses. “The corrected command starts the service, but both attempts return 503 instead of 200. Launch alone cannot verify a repair.” |
+| Time | On screen | Say |
+| --- | --- | --- |
+| 0–10 s | Open **Guided demo**. | “CleanClone checks the setup a contributor actually follows. In this recording the README calls a missing dev script.” |
+| 10–22 s | Choose **Next** for **Proposed repair**. | “The project already defines start. Change one README line. Approval binds that exact patch to the reviewed source and worker.” |
+| 22–36 s | Advance through **Repair run 1** and **Repair run 2**. | “Each copy starts clean. Both get three matching HTTP 200 responses from the service, check the JSON and confirm cleanup.” |
+| 36–44 s | Show **Final verdict** and choose **Finish**. | “The second run shows the fix works without leftovers from the first.” |
+| 44–60 s | Select **Failed HTTP readiness** → **Verification**. Expand **Repair run 1** and scroll to **HTTP responses**. | “Same fix, different result. The service starts, but both runs return 503. CleanClone rejects the repair because the README promised 200.” |
+
+## Stage 5 results
+
+The [merged revision](https://github.com/HoneyTyagii/cleanclone/commit/b89b5cd9015499f72e7271cd6426c6999d0990fd) preserves the tested [PR #9](https://github.com/HoneyTyagii/cleanclone/pull/9) tree. The first checksum guard detected a parser edit during integration testing. The final rerun checked SHA-256 for all 112 tracked files before and after the suites and again on merged main. All matched.
+
+| Measurement | Local | [PR CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51729478083) | [Main CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51900883775) |
+| --- | ---: | ---: | ---: |
+| Ordinary tests | 294 | 294 | 294 |
+| Offline browser | 21 | 21 | 21 |
+| Rootless Podman | 73 | Blocked | Blocked |
+| Passed per run | **388** | **315** | **315** |
+
+Each suite recorded zero failures, skips and cancellations. Hosted inventory inspected prerequisites only. The [local coverage run](independent-review.md#a1-follow-up-after-independent-acceptance) measured 82.24% lines, 88.30% branches and 88.85% functions. Main CI measured 82.24%, 88.24% and 88.85% respectively. The denominator covers loaded `src/**/*.js` in the ordinary suite. Unloaded files, other extensions, Podman and browser suites are excluded.
+
+- **Replay evidence.** Three local rounds across five fixtures yielded 15 evaluations and 39 distinct attempts in the final reports. All confirmed cleanup. Eighteen ready attempts sustained the required responses for 1,033–1,040 ms. Each of six failed repair attempts recorded 29 HTTP 503s. The offline demo is a separate earlier recording of one round.
+- **Review history.** [Stage 4](system-test-report.md#stage-4-corrections-and-retest) corrected module resolution, JSON imports, runtime false positives and Boolean exports. The [nine Stage 5 findings](independent-review.md#stage-5-resolution-matrix) included impossible timelines and sensitive filenames. A [follow-up correction](https://github.com/HoneyTyagii/cleanclone/commit/104547d64df95bf554a3b7a0bcf3fd87fb76ef12) caught cross-paragraph alternatives and negation that still produced approval plans. Both reproductions now yield `health_ambiguous`, zero attempts and no approval digest.
+- **Distribution.** Two builds on merged main produced identical source archives, HTML and checksum lists. Documentation changes affect the source checksum. [Rebuild from the intended revision](#reproduce-the-rehearsal) before comparison. Independent [qualification](#independent-release-qualification) is pending.
 
 ## Engineering evidence
+
+### Historical M6 rehearsal
+
+The following measurements through **Distribution rehearsal** describe the local M6 preview on 22 December 2026, based on M5 merge `4afce53` plus the M6 working changes.
 
 Measured on Linux with Node 24.22.3, npm 11.19.1, Chrome 157 and rootless Podman 6.2.1. See the [original criteria](success-criteria.md), [M5 regression map](m5-testing-automation.md#requirements-and-regressions) and [review history](review-resolution.md).
 
@@ -45,7 +68,7 @@ The new tests cover embedded licenses, repeatable archive contents and rendering
 | undeclared-import | Undeclared import | Failed launch, manual review |
 | bad-health | Missing dev script and health mismatch | Both repaired attempts returned 503 and failed |
 
-R1–R10 retain their [measurable negative cases](m5-testing-automation.md#requirements-and-regressions). R3 changes received bytes before JSON parsing inside the test probe. R6 and R8 simulate changed inspection results. Hosted [M5 CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51081802040) passed 204 tests and reported trusted verification blocked. The M6 changes have only local evidence.
+R1–R10 retain their [measurable negative cases](m5-testing-automation.md#requirements-and-regressions). R3 changes received bytes before JSON parsing inside the test probe. R6 and R8 simulate changed inspection results. Hosted [M5 CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51081802040) passed 204 tests and reported trusted verification blocked. Later hosted results are recorded in the [Stage 4 report](system-test-report.md#original-suite-and-distribution).
 
 ## Distribution rehearsal
 
@@ -72,7 +95,7 @@ npm run release:prepare
 cmp dist/index.html release/index.html
 ```
 
-Repeat the following in a second empty directory, using the absolute path to the first output as `release_dir`. Keep the installed npm cache for the populated-cache test. Compare both checksums after rebuilding.
+Set `release_dir` to the absolute path of the first output. From a second empty directory, install with a fresh cache and compare both checksums after rebuilding.
 
 ```sh
 tar -xzf "$release_dir/cleanclone-source.tar.gz"

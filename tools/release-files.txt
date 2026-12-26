@@ -25,6 +25,7 @@ docs/release-readiness.md
 docs/requirements.md
 docs/research.md
 docs/review-resolution.md
+docs/screenshots/http-503.png
 docs/screenshots/m4-desktop.png
 docs/screenshots/m4-mobile.png
 docs/screenshots/m4-small.png

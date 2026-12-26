@@ -4,6 +4,17 @@
 
 Protect the contributor’s files, credentials, network, compute budget and report integrity. Treat repository text, archives, scripts, dependencies and process output as untrusted. Rootless containers share the host kernel. The MVP restricts execution to reviewed local projects on Linux. Public GitHub URLs always receive static analysis.
 
+## Current trust boundaries
+
+| Input | Allowed operation | What requires review |
+| --- | --- | --- |
+| Local directory or public GitHub revision | Bounded [static analysis](m2-analysis.md#input-and-output) | Review incomplete coverage and sensitive names before sharing a report. |
+| Trusted local template | [Approved replay](m3-verification.md#local-workflow) on a dedicated worker | Inspect the source, worker, original GET and exact command or patch for each grant. Stop on drift or uncertain cleanup. |
+| Imported JSON | [Offline inspection](m4-dashboard.md#report-boundary) | Verify provenance independently. The viewer cannot grant execution. |
+| Pull request or main push | [Hosted checks](m5-testing-automation.md#execution-boundaries) and inventory | Trusted evaluation requires a [separate protected worker and policy](release-readiness.md#independent-release-qualification). |
+
+The remaining sections describe the original design requirements. The M1 and M3 amendments above govern current execution eligibility and lifecycle handling.
+
 ## Intake and trust
 
 - Accept HTTPS GitHub owner/repository identifiers only. Reject credentials, arbitrary ports, query strings and alternative hosts. Resolve refs through the public API without ambient tokens. Fetch the SHA archive and allow only validated HTTPS redirects to GitHub’s archive host. Bound redirects to two and acquisition to 30 seconds. Report rate limits and incomplete downloads.

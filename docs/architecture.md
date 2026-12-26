@@ -2,7 +2,7 @@
 
 > The [M1 amendment](m1-amendment.md) covers the synthetic control. The [M3 amendment](m3-verification.md) allows normal npm lifecycle execution for a second closed local template with operation-specific approvals. General project execution remains blocked.
 
-The MVP answers one question for a single-package Node.js 24 service using npm. Can a contributor follow the README from a clean snapshot and obtain the documented HTTP response? The release target is 7 January 2027. This design implements the [Stage 1 requirements](requirements.md) within the [security boundary](security-model.md).
+The MVP answers one question for a single-package Node.js 24 service using npm. Can a contributor follow the README from a clean snapshot and obtain the documented HTTP response? See the [Stage 1 requirements](requirements.md) and [security boundary](security-model.md).
 
 ## Components and data flow
 
@@ -27,16 +27,23 @@ flowchart TD
 
 The Node.js CLI coordinates small in-process modules. The static analyser takes file bytes and target metadata. Only the acquisition module contacts GitHub. Only the trusted runner invokes Podman. The reporter accepts sanitized data and has no runner access. No server, hosted account or database is required.
 
-## Proposed CLI
+## CLI reference
 
-| Invocation | Contract |
+After [installation](../README.md#quick-start), run `node src/cli.js --help` or `node src/cli.js --version` from the source root. The examples below omit the `node src/cli.js` prefix. Supply each flag once.
+
+| Command | Inputs and result |
 | --- | --- |
-| `cleanclone scan https://github.com/OWNER/REPO --ref REF` | Resolve a public ref to a commit, fetch by SHA and analyse statically. Default to the repository’s default branch. |
-| `cleanclone scan ./service --target-node 24 --out ./reports` | Read a local tree and emit the snapshot digest, evidence and possible corrections. |
-| `cleanclone verify ./service --trust EXECUTION_DIGEST` | Require the reviewed execution digest and display the exact actions. Replay the supported baseline. Block missing-lock repair by default. Require explicit approval before generating a lock and separate approval before verifying the resulting diff. |
-| `cleanclone report ./reports/report.json` | Validate the schema and render a local HTML file without reading the project again. |
+| `scan DIRECTORY` | Read local files without installing packages. Print a summary and send the private JSON path to stderr. |
+| `scan https://github.com/OWNER/REPO [--ref REF]` | Resolve a public branch, tag or commit through GitHub. Omit the ref for the default branch. Save `source.sha` for reproducible scans. |
+| `report FILE.json` | Validate a saved UTF-8 report up to 2 MiB and write a sibling HTML file. Existing HTML blocks rendering. Exit 0 means rendering succeeded, even for a failed repair. |
+| `doctor` | Check worker prerequisites. Without an image, expect exit 2. See [synthetic controls](../README.md#synthetic-isolation-checks) before using an image. |
+| `verify DIRECTORY --image ID --plan` | Check eligibility and prepare a baseline plan for a trusted local template. Review exit 2 and its reason. An empty plan has nothing to approve. |
 
-Reject remote verification, unknown flags and output paths inside the target. Default to a fresh private output directory outside the snapshot. Print its location. Support JSON on stdout with diagnostics on stderr. Use the ordered exit rules below. Include the mode in every summary.
+**Scan options.** Add `--json` for machine-readable stdout. Both output modes save `report.json`. Use `--out DIR` for a new directory outside the target under an existing writable parent. Set `--target-node` and `--target-npm` to a major, minor, exact version or `unknown`. Defaults are 24 and 11. These flags change compatibility analysis only. See [local and public examples](../README.md#static-analysis).
+
+**Worker commands.** Use the full local image ID. Bare `doctor --image ID` runs a built-in negative control. Its optional `--expect DIGEST` checks the expected execution digest. For the closed control choose `--plan` then, after review, `--approve DIGEST`. Doctor and verify print JSON to stdout. Keep saved output private.
+
+**Approval sequence.** For verification replace `--plan` with `--trust BASELINE` to replay the original. A missing lock needs `--generate GENERATION`. An approved correction adds `--approve CANDIDATE` while retaining earlier grants. Each value is the corresponding reviewed execution digest, including `sha256:`. Follow the [local workflow](m3-verification.md#local-workflow) and [exit precedence](#exit-precedence). Never use a generated script to approve a plan automatically.
 
 ## Analysis contract
 
@@ -48,23 +55,23 @@ Reject remote verification, unknown flags and output paths inside the target. De
 
 ## Report contract
 
-Version 1 uses a JSON Schema with required fields below. Reject unsupported major versions. Validate before atomic publication, with partial attempts retained on interruption.
+Read `mode`, `verdict`, `reason` and `exitCode` together. Schema version 1 has different shapes by mode. Errors can have only a short explanation. A skipped phase supplies no evidence of success.
 
-| Section | Required content |
+| Mode | What to check |
 | --- | --- |
-| `schemaVersion`, `mode`, `source` | Version, scan or verify, sanitized identity, SHA if known, digest, inspected paths and omissions |
-| `target`, `contract` | Node/npm, OS, architecture, image digest when applicable, policy, command names, GET path, port and expected status/JSON |
-| `findings[]` | Stable rule ID, phase, severity, confidence, path and lines or checked absence, observation, inference and action |
-| `candidate`, `runs[]` | Nullable reviewed diff reference and digest, unique run IDs, variant, expected and observed environment digests, planned execution digest, approval references, timestamps, phase outcomes, exit codes, limits, probe comparison, lifecycle coverage through shutdown and cleanup |
-| `verdict`, `reason` | Scan coverage or verification outcome and machine-readable reason. Empty runs for static scans. |
+| [scan](../src/scan/schema.json) | Check `coverage` first. Even with incomplete coverage, inspect each finding’s `confidence`, `severity`, `path`, one-based `line` when known, `evidence` and `action`. Compare the target with `contract`. Static reports have empty `runs` and a null `candidate`. |
+| [doctor](../src/doctor.schema.json) | Read the prerequisite or probe reason. A feasible control describes the tested worker and synthetic command only. |
+| [verify](../src/verify.schema.json) | Compare the frozen contract, `plans`, `candidate.diff` when present and `runs` in order. Look for the original failure, two independent candidate IDs with the same execution digest, attributed responses, intact workspaces and confirmed cleanup. A healthy original uses two baseline runs. |
 
-HTML and terminal summaries derive from the same JSON. The offline page filters by phase and severity, expands source references, compares baseline with both attempts and exposes skipped steps. Use keyboard-operable controls, text labels alongside color, and a readable summary with scripting disabled. Keep raw logs and absolute local paths out of reports.
+In the [recorded failure](../demo/bad-health.json), the first outcome is `script_missing`. Both candidate outcomes are `status_mismatch`. A corrected command alone cannot satisfy the original GET check. For an ambiguous README, inspect `findings` for `health_ambiguous` even when the overall verification reason is `lifecycle_unsupported`.
+
+The CLI and offline viewer apply [evidence checks](../src/evidence.js) beyond schema validation. Current verification plans use `verify-m3-v2`. The original recordings predate that format and lack the inputs for full digest reconstruction. Treat imported reports as claims from their producer. See [historical limits](m4-dashboard.md#final-review-corrections) and [sharing precautions](m4-dashboard.md#report-boundary).
 
 See the [verification sequence](validation-workflow.md), [trade-offs](technical-decisions.md) and [delivery gates](implementation-plan.md).
 
 ## Reproducible execution
 
-After local scan, `cleanclone verify ./service --plan` reads the versioned expected worker profile and local snapshot to prepare the proposed manifest for review. CI uses the same profile from protected policy. Only preflight establishes actual enforcement. Never grant execution from a source hash alone. Serialize each manifest using RFC 8785 canonical JSON and hash the UTF-8 bytes with SHA-256. Preserve argument order, sort unordered lists and represent unset variables explicitly. Keep timestamps, ephemeral IDs and measurements outside the hash.
+After local scan, `node src/cli.js verify ./service --image "$probe_image" --plan` reads the versioned expected worker profile and local snapshot to prepare the proposed manifest for review. Independent qualification requires [external policy](m5-testing-automation.md#trusted-verification). Hosted CI performs a capability inventory only. Only preflight establishes actual enforcement. Never grant execution from a source hash alone. Serialize each manifest using RFC 8785 canonical JSON and hash the UTF-8 bytes with SHA-256. Preserve argument order, sort unordered lists and represent unset variables explicitly. Keep timestamps, ephemeral IDs and measurements outside the hash.
 
 - **Expected environment digest** binds the approved platform image digest, OS, architecture, kernel, Node/npm and Podman/OCI runtime versions, runner, lifecycle control and probe builds, effective UID, mounts, cgroups, network and security settings, limits, policy version, clean environment, npm settings and integrity hashes of offline inputs (empty for MVP).
 - **Execution digest** binds the expected environment digest, snapshot digest including normalized file modes, operation, working directory, exact argument vectors and resolved script text, frozen original HTTP contract, probe timing and candidate diff hash where applicable. Record the launch resolution as explicit, implicit server.js or missing. The missing marker permits only approved failure reproduction.
@@ -81,6 +88,8 @@ Apply these rules in order before transferring project bytes. Every mismatch sto
 4. Keep the same approved profile across baseline, generation and candidate. Only reviewed input and operation differences are allowed. Both verification passes require one identical execution digest.
 
 ## Lifecycle verdicts
+
+These design rules describe the broader executor proposed in Stage 2. The local preview restricts launch and delegation by construction under the [M3 amendment](m3-verification.md). The [CLI reference](#cli-reference) describes current commands.
 
 Apply the [lifecycle rule](security-model.md#lifecycle-equivalence) before crediting any successful attempt. A statically unsupported launch yields `lifecycle_unsupported`. A missing required control at preflight yields `unsafe_profile`. Runtime delegation, including a denied attempt, yields `runtime_delegation`. A gap or loss of coverage after launch yields `lifecycle_unproven`. Each is blocked with exit 2 and disqualifies the entire evaluation, including any prior passing attempt. Keep all applicable reasons. Use `listener_unattributed` as the primary reason for an observed competing listener and retain any delegation violation as supporting evidence.
 
