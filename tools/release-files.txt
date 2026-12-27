@@ -32,6 +32,7 @@ docs/screenshots/m4-small.png
 docs/screenshots/m4-tablet.png
 docs/screenshots/stage4-expected-json.png
 docs/security-model.md
+docs/shipping.md
 docs/success-criteria.md
 docs/system-test-report.md
 docs/technical-decisions.md
@@ -111,3 +112,4 @@ tools/probe-image.sh
 tools/release-files.txt
 tools/release.sh
 tools/smoke.mjs
+tools/stage-vercel.sh
