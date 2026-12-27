@@ -1,4 +1,5 @@
 .github/workflows/ci.yml
+.github/workflows/pages.yml
 .github/workflows/smoke.yml
 .gitignore
 AGENTS.md
@@ -32,6 +33,7 @@ docs/screenshots/m4-small.png
 docs/screenshots/m4-tablet.png
 docs/screenshots/stage4-expected-json.png
 docs/security-model.md
+docs/shipping.md
 docs/success-criteria.md
 docs/system-test-report.md
 docs/technical-decisions.md
