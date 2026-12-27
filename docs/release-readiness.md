@@ -6,7 +6,7 @@ The README defines the success condition before any repair. A one-line fix may m
 
 ## 60-second walkthrough
 
-Open `dist/index.html` after the [quick start](../README.md#quick-start), or open the prepared `index.html` offline. Start on **Broken startup**. The [recordings](m4-dashboard.md#demo-and-evidence) come from 19 December 2026. The viewer performs no live execution.
+Open the [live demo](https://cleanclone.vercel.app/) or use `dist/index.html` offline after the [quick start](../README.md#quick-start). Start on **Broken startup**. The [recordings](m4-dashboard.md#demo-and-evidence) come from 19 December 2026. The viewer performs no live execution.
 
 | Time | On screen | Say |
 | --- | --- | --- |

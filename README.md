@@ -5,6 +5,8 @@
 
 **CleanClone finds broken Node.js setup instructions before a new contributor hits them.** Scan a local project or a public GitHub revision to see which README step conflicts with the code, where to look and what to change.
 
+**[Live Interactive Demo](https://cleanclone.vercel.app/)** · Choose **Guided demo** on **Broken startup** to see the failed command, one-line fix and two clean runs. The browser replays five recorded examples. Use the CLI to analyze your own project.
+
 For a [restricted local service](#local-repair-verification), CleanClone reproduces the failure and tests an approved repair in two fresh rootless containers. Both must meet the original HTTP contract. Public repositories receive static analysis only.
 
 [Quick start](#quick-start) · [60-second walkthrough](docs/release-readiness.md#60-second-walkthrough) · [CLI and JSON reference](docs/architecture.md#cli-reference) · [Security model](docs/security-model.md) · [Test evidence](docs/release-readiness.md#stage-5-results)
@@ -191,4 +193,4 @@ At the [Stage 5 merge](https://github.com/HoneyTyagii/cleanclone/pull/9), **388 
 
 ## Release status
 
-Local preview only. The planned Vercel site serves just the recorded dashboard. The project license and independent release qualification are pending. See the [shipping and rollback guide](docs/shipping.md), [release notes](docs/release-notes.md), [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+The project license and independent release qualification are pending. See the [shipping and rollback guide](docs/shipping.md), [release notes](docs/release-notes.md), [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

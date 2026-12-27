@@ -1,6 +1,14 @@
 # Shipping CleanClone
 
-**Preparation only.** The planned Vercel site serves one standalone HTML file with [five recorded outcomes](m4-dashboard.md#demo-and-evidence). No Git integration, deployment workflow, server functions or hosted repository execution are needed. GitHub Actions continues to run ordinary CI. Neither CI nor public display qualifies the software for trusted execution.
+## Public demonstration
+
+The [Live Interactive Demo](https://cleanclone.vercel.app/) serves one standalone `index.html` from Vercel. Visitors explore [five recorded outcomes](m4-dashboard.md#demo-and-evidence) and inspect imported reports in their browser. Repository analysis and approved execution run through the local CLI. Software release qualification remains pending.
+
+On 27 December 2026, the owner authorized deployment of [revision fed6ae5](https://github.com/HoneyTyagii/cleanclone/commit/fed6ae580b7531034ee528e1e9ed4ba1d82d1b0e). The staged deployment passed validation before promotion. The public domain pointed to `dpl_B4cqQE46QkEZVNLBeh4Xcnarqy9o`. Git integration was disconnected and the project had zero functions and zero configured environment variables.
+
+- Public HTTPS returned 200 without authentication. The 237,439-byte response matched the reviewed HTML SHA-256, `40a28dcdeca56e4169b6a008a6a105e4ee5fdc768b1ed5e1725cae81653f464f`.
+- After one page request, Chromium completed all five guides offline and reopened five JSON and five HTML exports. The content security policy blocked an injected script.
+- Checks at 390, 768 and 1440 pixels found no horizontal overflow, unexpected requests or console errors. Requests for source code, the source archive, private evidence, configuration, checksums and the verification API returned 404.
 
 ## Rehearse the dashboard
 
@@ -20,7 +28,7 @@ Open the file directly. Follow the [one-minute walkthrough](release-readiness.md
 ## Authorize a static demonstration
 
 1. Protect main and restrict production access. Require passing main CI, review rights to display the content and record owner approval outside Git for the exact commit, HTML SHA-256, Vercel team and project. Record the previous good deployment URL and hash. Rehearsal values are never automatic approvals.
-2. With an authorized account use `vercel login`, then `vercel project create PROJECT_NAME --scope TEAM` once for an empty project. Check the project ID and team in Settings. Leave Git disconnected, with no deploy hooks, environment variables, integrations, analytics or toolbar injection. Restrict who can deploy. Check deployment protection and domains. The requested `cleanclone.vercel.app` is unconfirmed until Vercel assigns it.
+2. Use the existing `cleanclone` project in the approved Vercel team. Check the project ID and team in Settings. Leave Git disconnected, with no deploy hooks, environment variables, integrations, analytics or toolbar injection. Restrict who can deploy. Check deployment protection and domains. Confirm the production domain is `cleanclone.vercel.app`.
 3. On a clean checkout of the approved main revision, repeat the build. Run the following Bash commands from the repository root. Supply the independently recorded values. The [local staging helper](../tools/stage-vercel.sh) refuses dirty trees, revision mismatches, linked inputs and changed HTML. It creates a new private temporary directory with only [Build Output API](https://vercel.com/docs/build-output-api) v3 metadata and one public asset. It has no deployment capability.
 
 ```bash
@@ -124,7 +132,7 @@ Bind the policy to the full revision, reviewed image ID, environment digest and 
 ## Rollback and recovery
 
 - **Before promotion** leave the previous domain assignment intact. Cancel pending deployments and remove any rejected deployment by its exact ID. A deployment URL may already be accessible.
-- **Broken public demo** select the previous reviewed production deployment in Vercel and use [Instant Rollback](https://vercel.com/docs/cli/rollback). Hobby permits only the previous production deployment. Recheck the public hash, CSP and recorded outcomes. If rollback is unavailable, restrict access, remove the faulty deployment and repeat the full approval procedure on a reviewed revert with fresh CI. For a first deployment there may be no previous version.
+- **Broken public demo** select the previous reviewed production deployment in Vercel and use [Instant Rollback](https://vercel.com/docs/cli/rollback). Hobby permits only the previous production deployment. Recheck the public hash, CSP and recorded outcomes. If rollback is unavailable, restrict access, remove the faulty deployment and repeat the full approval procedure on a reviewed revert with fresh CI. The initial deployment above has no earlier version to restore.
 - **Possible disclosure** treat previously served data and downloaded artifacts as exposed. Remove affected hosted artifacts, rotate any exposed credentials and assess caches and logs before restoration.
 - **Packaging or release defect** quarantine the affected bundle and retain its hashes. Direct users to the last authenticated, qualified version if one exists. Document affected revisions, issue a corrected version through the full review process and preserve existing tags.
 - **Interrupted trusted run** withhold release, retain restricted evidence and follow [ownership-checked recovery](security-model.md#serialized-recovery). Confirm no managed containers, volumes or pending journals before repeating the full evaluation under valid grants. Never remove unrelated resources or relax enforcement to clear a failure.
