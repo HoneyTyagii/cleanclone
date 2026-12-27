@@ -2,7 +2,7 @@
 
 ## Demo and evidence
 
-Build with `npm run build`. Open `dist/index.html` directly or preview it with `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist`. The [Vercel staging procedure](shipping.md) serves the standalone file at the site root. Publish only that file if deploying later. Keep its hashed script and stylesheet bytes intact.
+Build with `npm run build`. Open `dist/index.html` directly or preview it with `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist`. The [Vercel staging procedure](shipping.md) serves the standalone file at the site root. Keep subsequent deployments limited to that file. Keep its hashed script and stylesheet bytes intact.
 
 The demo uses filtered JSON captured on 19 December 2026 from the trusted M3 integration workflows under rootless Podman. The five final reports contain 13 distinct runs. Each recorded confirmed cleanup. The source digests match the original fixture snapshots. Earlier steps to obtain grants are outside the final reports.
 
