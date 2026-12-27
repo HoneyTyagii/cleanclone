@@ -1,50 +1,68 @@
 # Shipping CleanClone
 
-**Preparation only.** The static demonstration and the software release have separate approval paths. The demonstration shows [five recorded outcomes](m4-dashboard.md#demo-and-evidence). Trusted verification requires a reviewed local worker. Neither a Pages deployment nor a green hosted test run grants execution authority.
-
-## Readiness on 26 December 2026
-
-| Path | Local evidence | Remaining gates |
-| --- | --- | --- |
-| Static demo | Chrome loaded `/cleanclone/` once, then completed all five guides offline at 320, 390, 768 and 1440 px in both themes. All 160 section layouts fit their viewport. CSP blocked an unapproved inline script. | Pages was disabled, main had no protection and the deployment environment and approval variable were absent. Owner configuration, content approval, a manual dispatch and a live URL check are pending. |
-| Workflow | Actionlint passed. Local Bash tests of the workflow steps accepted the reviewed file and rejected mismatches, reruns, other refs, a symlink and missing approval. | Artifact upload, environment review, OIDC and deployment still require a GitHub run. |
-| Software | The preview still identifies itself as `0.1.0-m1`. The test worker provides local regression evidence. | Owner terms and version, approved release SHA, independently reviewed image, dedicated worker, external grants and final sign-off are pending. |
+**Preparation only.** The planned Vercel site serves one standalone HTML file with [five recorded outcomes](m4-dashboard.md#demo-and-evidence). No Git integration, deployment workflow, server functions or hosted repository execution are needed. GitHub Actions continues to run ordinary CI. Neither CI nor public display qualifies the software for trusted execution.
 
 ## Rehearse the dashboard
 
-Use a fresh Linux checkout with Node 24.22.3, npm 11, Git and Chrome. Inspect the [recordings](../demo/) and [notices](../THIRD_PARTY_NOTICES.md) before approving public display. Keep local imports, reports, grants and evidence outside the site.
+Use a fresh Linux checkout with Node 24.22.3, npm 11, Git and Chrome. Review the [recordings](../demo/) and [notices](../THIRD_PARTY_NOTICES.md). Use a separate trusted operator session for Vercel. Keep credentials out of the build environment.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 npm run check
 npm run build
 npm run test:browser
+git rev-parse HEAD
 sha256sum dist/index.html
-preview=$(mktemp -d)
-mkdir "$preview/cleanclone"
-install -m 0644 dist/index.html "$preview/cleanclone/index.html"
-python3 -m http.server 4173 --bind 127.0.0.1 --directory "$preview"
 ```
 
-Open `http://127.0.0.1:4173/cleanclone/`. Start on **Broken startup** and follow the [one-minute walkthrough](release-readiness.md#60-second-walkthrough). Check all five choices, the diff and the HTTP responses under **Verification**. Test both themes on a phone-sized screen. Stop the server with Ctrl+C and open the saved HTML directly. The page embeds the viewer, data, styles and notices. Preserve its exact bytes so the script and style hashes in its Content Security Policy stay valid. The page processes imports locally. Visiting a hosted page still sends an ordinary web request to the host. Use the reviewed offline file for private work.
+Open the file directly. Follow the [one-minute walkthrough](release-readiness.md#60-second-walkthrough) starting with **Broken startup**. Check all five guides, the HTTP 503 counterexample, both themes and both download formats. Check the embedded data for sensitive content. The page processes imports locally. Hosting still sends ordinary request metadata to Vercel. Use the reviewed offline file for private work.
 
 ## Authorize a static demonstration
 
-The [Pages workflow](../.github/workflows/pages.yml) runs only by manual dispatch. Its intended project URL is `https://honeytyagii.github.io/cleanclone/`. GitHub supplies the project prefix. The artifact root must contain exactly `index.html`. There is no nested `cleanclone` folder in the upload.
+1. Protect main and restrict production access. Require passing main CI, review rights to display the content and record owner approval outside Git for the exact commit, HTML SHA-256, Vercel team and project. Record the previous good deployment URL and hash. Rehearsal values are never automatic approvals.
+2. With an authorized account use `vercel login`, then `vercel project create PROJECT_NAME --scope TEAM` once for an empty project. Check the project ID and team in Settings. Leave Git disconnected, with no deploy hooks, environment variables, integrations, analytics or toolbar injection. Restrict who can deploy. Check deployment protection and domains. The requested `cleanclone.vercel.app` is unconfirmed until Vercel assigns it.
+3. On a clean checkout of the approved main revision, repeat the build. Run the following Bash commands from the repository root. Supply the independently recorded values. The [local staging helper](../tools/stage-vercel.sh) refuses dirty trees, revision mismatches, linked inputs and changed HTML. It creates a new private temporary directory with only [Build Output API](https://vercel.com/docs/build-output-api) v3 metadata and one public asset. It has no deployment capability.
 
-### Owner setup before the first deployment
+```bash
+set -euo pipefail
+revision='REVIEWED_FULL_SHA'
+digest='REVIEWED_HTML_SHA256'
+team='TEAM_SLUG'
+project='EXISTING_PROJECT_ID'
+git fetch origin main
+test "$(git rev-parse FETCH_HEAD)" = "$revision"
+site=$(bash tools/stage-vercel.sh "$revision" "$digest")
+find "$site" -type f -printf '%P\n'
+python3 -m http.server 4173 --bind 127.0.0.1 --directory "$site/.vercel/output/static"
+```
 
-1. Confirm permission to display the code, notices and recordings. Approve the public scope and decide who can authorize the site. Protect `main` and require review of workflow, lockfile, build and recording changes. Restrict repository administration and Actions variable edits to trusted operators.
-2. Configure [GitHub Pages with GitHub Actions](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages). Configure the [github-pages environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) with selected deployment branches limited to `main`, no tags, a required reviewer and administrator bypass disabled. Enable prevention of self-review when a separate reviewer is available. For a solo static preview the owner can review their own dispatch if the environment permits it.
-3. Verify the actual settings before dispatch. An environment name in YAML alone cannot enforce reviewer rules. A branch with modified workflow code can change its own checks. The protected branch, access permissions and environment rules are part of this boundary. Keep the environment free of secrets and trusted-worker credentials.
+Expect only `.vercel/output/config.json` containing `{"version":3}` and `.vercel/output/static/index.html`. Open `http://127.0.0.1:4173/` and repeat the offline checks. Stop the server with Ctrl+C. Never upload the checkout, release directory, private reports or source archive.
 
-### One authorized deployment
+### Future owner operation only
 
-1. Require successful main CI for the intended commit. On a separate clean checkout of that exact SHA, complete the rehearsal and review the rendered HTML, embedded data and CSP. Record the prior good revision and dashboard checksum for rollback.
-2. The owner sets the repository Actions variable `CLEANCLONE_PAGES_APPROVAL` to `<40 lowercase commit hex digits>:<64 lowercase HTML SHA-256 hex digits>`. Use the first field of `sha256sum dist/index.html` after the colon. This value is public metadata. Its integrity depends on control of the repository settings.
-3. In Actions, select **Deploy recorded dashboard**, choose **Run workflow** on `main` and enter the full reviewed commit as `revision`. Pushes and PRs cannot invoke this workflow. A different repository, branch, revision or retry fails the initial guard. Build has read-only contents access, disables npm install scripts and credential persistence, and runs the fixture and browser checks. A fresh directory receives one regular HTML file. Its digest and commit must match the configured pair before upload. The temporary Pages artifact has one-day retention.
-4. Before approving the environment job, compare the run SHA, current main tip and displayed HTML digest with the reviewed pair. Reject stale or duplicate requests. The deploy job receives only Pages write and OIDC token permissions, performs no checkout and consumes the same run’s artifact. Keep the release archive, checksum list and private material off Pages.
-5. After success, fetch the exact deployment URL reported by GitHub. Compare the decoded HTML bytes with the reviewed hash, then repeat the walkthrough. Record the run URL and checksum. Clear the variable after use or cancellation. The variable allows fresh dispatches for that pair until cleared. Cancel queued and active requests explicitly since clearing it cannot revoke an existing upload.
+Use a current [Vercel CLI](https://vercel.com/docs/cli/deploy) with the reviewed team and existing project ID. Inspect the public directory in a source dry run before upload. Expect only index.html. The separate metadata checks below cover the prebuilt envelope. If the CLI cannot inspect the inputs, stop and resolve the discrepancy. Refuse unexpected files, links, build steps or a new project prompt.
+
+```bash
+vercel deploy --cwd "$site/.vercel/output/static" --scope "$team" --project "$project" --dry --json
+```
+
+**The next command publishes a deployment URL.** Obtain explicit permission before running it. Even the first deployment can be production. `--skip-domain` defers domain assignment and provides no confidentiality. On the trusted workstation recheck the target, current main and the exact staged bytes immediately before upload.
+
+```bash
+git fetch origin main
+test "$(git rev-parse FETCH_HEAD)" = "$revision"
+test "$(find "$site" -mindepth 1 ! -type d -printf '%P\n' | sort)" = $'.vercel/output/config.json\n.vercel/output/static/index.html'
+test -f "$site/.vercel/output/config.json"
+test -f "$site/.vercel/output/static/index.html"
+test -z "$(find "$site" -type l -print)"
+printf '%s\n' '{"version":3}' | cmp - "$site/.vercel/output/config.json"
+printf '%s  %s\n' "$digest" "$site/.vercel/output/static/index.html" | sha256sum -c -
+vercel deploy --cwd "$site" --scope "$team" --project "$project" --prebuilt --prod --skip-domain
+```
+
+Record the returned immutable deployment URL. Check the team, project and deployment in Vercel. Fetch the root with `curl -fsS --compressed "$url/" | sha256sum` using the returned HTTPS origin as `url`. For a protected deployment use authorized access. Stop on a login page, redirect, changed hash, CSP error or unexpected network request. Recheck all five guides and exports. After owner confirmation, [promote](https://vercel.com/docs/cli/promote) that exact staged production deployment from its Vercel dashboard. Repeat the checks at the assigned public origin. Record both URLs, SHA, checksum and decision privately. Remove the temporary staging directory.
+
+The operator controls authorization. Anyone with independent deployment credentials could bypass local instructions. Keep credentials off CI and unreviewed branches. The local rehearsal cannot verify hosting settings, availability, routing or live response bytes.
 
 ## Prepare the software release
 
@@ -105,8 +123,8 @@ Bind the policy to the full revision, reviewed image ID, environment digest and 
 
 ## Rollback and recovery
 
-- **Before deployment** cancel any pending jobs, clear the approval variable and preserve the prior site. Resolve checksum or CI failures at their source. Start a fresh dispatch after review.
-- **Broken public demo** use [Unpublish site](https://docs.github.com/en/pages/getting-started-with-github-pages/unpublishing-a-github-pages-site) for urgent containment. Cancel pending deployments and disable further dispatch until reviewed. Restore known-good inputs through a reviewed revert on main. Require fresh CI and approval for the new commit and rebuilt HTML. Verify the restored URL, CSP and recorded outcomes.
+- **Before promotion** leave the previous domain assignment intact. Cancel pending deployments and remove any rejected deployment by its exact ID. A deployment URL may already be accessible.
+- **Broken public demo** select the previous reviewed production deployment in Vercel and use [Instant Rollback](https://vercel.com/docs/cli/rollback). Hobby permits only the previous production deployment. Recheck the public hash, CSP and recorded outcomes. If rollback is unavailable, restrict access, remove the faulty deployment and repeat the full approval procedure on a reviewed revert with fresh CI. For a first deployment there may be no previous version.
 - **Possible disclosure** treat previously served data and downloaded artifacts as exposed. Remove affected hosted artifacts, rotate any exposed credentials and assess caches and logs before restoration.
 - **Packaging or release defect** quarantine the affected bundle and retain its hashes. Direct users to the last authenticated, qualified version if one exists. Document affected revisions, issue a corrected version through the full review process and preserve existing tags.
 - **Interrupted trusted run** withhold release, retain restricted evidence and follow [ownership-checked recovery](security-model.md#serialized-recovery). Confirm no managed containers, volumes or pending journals before repeating the full evaluation under valid grants. Never remove unrelated resources or relax enforcement to clear a failure.

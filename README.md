@@ -191,4 +191,4 @@ At the [Stage 5 merge](https://github.com/HoneyTyagii/cleanclone/pull/9), **388 
 
 ## Release status
 
-Local preview only. The project license and independent release qualification are pending. See the [shipping and rollback guide](docs/shipping.md), [release notes](docs/release-notes.md), [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+Local preview only. The planned Vercel site serves just the recorded dashboard. The project license and independent release qualification are pending. See the [shipping and rollback guide](docs/shipping.md), [release notes](docs/release-notes.md), [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

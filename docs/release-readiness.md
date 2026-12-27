@@ -131,7 +131,7 @@ For local runtime regression only, follow the [dedicated worker setup](../README
 
 ## Static preview
 
-Use `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist` for a loopback preview or open the single file offline. **GitHub Pages** fits the existing repository and static subpath. After approval, use a dedicated site artifact containing only `index.html`. Preserve the inline script and stylesheet hashes. Exclude the source archive, user reports and all worker records. [GitHub Pages overview](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
+Use `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist` for a loopback preview or open the single file offline. For Vercel, follow the [manual shipping procedure](shipping.md). Only the reviewed standalone HTML belongs in the public directory.
 
 A local axe-core 4.14.1 pass reported zero WCAG 2.0/2.1 A and AA violations across 160 states (five scenarios, four tabs, both themes at 320, 390, 768 and 1440 pixels). No horizontal overflow or external requests were observed. Browser tests exercise keyboard focus, filtering, imports and downloads. This is Chromium evidence with automated accessibility coverage. Screen readers and other browser engines require separate assessment.
 

@@ -1,5 +1,4 @@
 .github/workflows/ci.yml
-.github/workflows/pages.yml
 .github/workflows/smoke.yml
 .gitignore
 AGENTS.md
@@ -113,3 +112,4 @@ tools/probe-image.sh
 tools/release-files.txt
 tools/release.sh
 tools/smoke.mjs
+tools/stage-vercel.sh
