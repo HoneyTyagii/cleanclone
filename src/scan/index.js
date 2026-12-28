@@ -74,7 +74,7 @@ function run(opts) {
     const timer = setTimeout(() => finish({ error: 'scan_timeout' }), 30000)
     function finish(result) {
       clearTimeout(timer)
-      resolve({ source: provenance, ...result })
+      resolve({ ...result, source: result.source ?? provenance })
       worker.terminate()
     }
     worker.on('message', (msg) => {
@@ -84,7 +84,7 @@ function run(opts) {
     worker.once('error', () => finish({ error: 'worker_failed' }))
     worker.once('exit', () => {
       clearTimeout(timer)
-      resolve({ error: 'worker_failed' })
+      resolve({ source: provenance, error: 'worker_failed' })
     })
   })
 }
@@ -120,6 +120,7 @@ export function summarize(result, opts) {
   if (error)
     findings.push({
       code: error,
+      ...(result.networkFailure === 'dns' && { networkFailure: 'dns' }),
       phase: result.source?.digest ? 'analysis' : 'acquisition',
       severity: 'warning',
       confidence: 'uncertain',
@@ -129,8 +130,10 @@ export function summarize(result, opts) {
       evidence: 'Snapshot or analysis incomplete',
       inference: 'Coverage cannot be established',
       action:
-        actions[error] ??
-        'Check access, input limits and supported file types.',
+        result.networkFailure === 'dns'
+          ? 'Check DNS resolution for GitHub and retry the pinned revision.'
+          : (actions[error] ??
+            'Check access, input limits and supported file types.'),
     })
   const incomplete = findings.some((f) => f.confidence === 'uncertain')
   const blocked = findings.some((f) => f.severity === 'blocker')

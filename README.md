@@ -1,7 +1,6 @@
 # CleanClone
 
 [![Main branch checks](https://github.com/HoneyTyagii/cleanclone/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/HoneyTyagii/cleanclone/actions/workflows/ci.yml)
-[![Manual public snapshot smoke](https://github.com/HoneyTyagii/cleanclone/actions/workflows/smoke.yml/badge.svg?branch=main)](https://github.com/HoneyTyagii/cleanclone/actions/workflows/smoke.yml)
 
 **CleanClone finds broken Node.js setup instructions before a new contributor hits them.** Scan a local project or a public GitHub revision to see which README step conflicts with the code, where to look and what to change.
 
@@ -177,7 +176,7 @@ npm run test:browser
 npm audit --audit-level=high --include=dev
 ```
 
-Use a Git checkout for `check`. Coverage includes the `npm test` suite. Browser tests need Chrome or Playwright Chromium. The manual `npm run test:smoke` needs GitHub access. On a reviewed worker with a private IPv4 interface, run `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration` serially. It exercises resource exhaustion inside containers, failure recovery and controlled network denial. Allow several minutes.
+Use a Git checkout for `check`. Coverage includes the `npm test` suite. The full browser suite needs Chrome for the production monitor controls. Run `npm run test:smoke` with GitHub access. See [automation](docs/automation.md) for production monitoring, pinned scans, release rehearsals and dependency updates. On a reviewed worker with a private IPv4 interface, run `CLEANCLONE_TEST_IMAGE="$probe_image" npm run test:integration` serially. It exercises resource exhaustion inside containers, failure recovery and controlled network denial. Allow several minutes.
 
 At the [Stage 5 merge](https://github.com/HoneyTyagii/cleanclone/pull/9), **388 local tests passed** including 73 rootless Podman tests. [Main CI](https://github.com/HoneyTyagii/cleanclone/actions/runs/51900883775) passed **315 tests** and reported trusted execution blocked. The hosted count overlaps the local total. See [coverage, replay results and exclusions](docs/release-readiness.md#stage-5-results) and [contribution guidelines](AGENTS.md).
 

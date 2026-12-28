@@ -1,4 +1,6 @@
+.github/dependabot.yml
 .github/workflows/ci.yml
+.github/workflows/production.yml
 .github/workflows/smoke.yml
 .gitignore
 AGENTS.md
@@ -11,6 +13,7 @@ demo/missing-lock.json
 demo/stale-script.json
 demo/undeclared-import.json
 docs/architecture.md
+docs/automation.md
 docs/implementation-plan.md
 docs/independent-review.md
 docs/m1-amendment.md
@@ -89,6 +92,7 @@ src/scan/worker.js
 src/security.js
 src/verify.js
 src/verify.schema.json
+tests/automation.test.js
 tests/core.test.js
 tests/dashboard.browser.js
 tests/dashboard.test.js
@@ -108,8 +112,11 @@ tests/verify.test.js
 tools/check.mjs
 tools/evaluations.mjs
 tools/mandatory.mjs
+tools/monitor.mjs
 tools/probe-image.sh
 tools/release-files.txt
 tools/release.sh
 tools/smoke.mjs
 tools/stage-vercel.sh
+tools/status.mjs
+tools/verify-release.mjs
