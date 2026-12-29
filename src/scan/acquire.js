@@ -318,12 +318,32 @@ export async function remote(url, ref, request = fetch, resolved = () => {}) {
   const api = 'https://api.github.com/repos/' + repo
   const signal = AbortSignal.timeout(30000)
   async function get(address, redirects = 0) {
-    const response = await request(address, {
-      redirect: 'manual',
-      credentials: 'omit',
-      signal,
-      headers: { 'user-agent': 'CleanClone-static' },
-    })
+    let response
+    try {
+      response = await request(address, {
+        redirect: 'manual',
+        credentials: 'omit',
+        signal,
+        headers: { 'user-agent': 'CleanClone-static' },
+      })
+    } catch (error) {
+      const code = error.cause?.code ?? error.code
+      if (
+        error.name === 'TimeoutError' ||
+        [
+          'ETIMEDOUT',
+          'UND_ERR_CONNECT_TIMEOUT',
+          'UND_ERR_HEADERS_TIMEOUT',
+        ].includes(code)
+      )
+        reject('scan_timeout')
+      if (['ENOTFOUND', 'EAI_AGAIN'].includes(code)) {
+        const failure = new IntakeError('acquisition_failed')
+        failure.networkFailure = 'dns'
+        throw failure
+      }
+      throw error
+    }
     if (response.status === 200 && response.body) return response.body
     await response.body?.cancel()
     if ([403, 429].includes(response.status))

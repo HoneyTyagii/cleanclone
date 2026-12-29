@@ -15,6 +15,7 @@ try {
 } catch (error) {
   parentPort.postMessage({
     source: source ?? error.source,
+    networkFailure: error.networkFailure,
     error:
       error instanceof IntakeError
         ? error.message

@@ -517,3 +517,48 @@ test('A2 and A6 impossible imports cannot replace JSON or standalone evidence', 
     assert.deepEqual(JSON.parse(html.match(/id="data">([^<]+)/)[1]).records.Report, good)
   }
 })
+
+for (const [label, headers, exit] of [
+  [
+    'allows normal guided interaction',
+    { 'content-security-policy': "object-src 'none'" },
+    0,
+  ],
+  [
+    'rejects script-blocking CSP',
+    { 'content-security-policy': "script-src 'none'" },
+    1,
+  ],
+  [
+    'rejects an attachment instead of an interactive page',
+    { 'content-disposition': 'attachment' },
+    1,
+  ],
+]) {
+  test('production monitor ' + label, () => {
+    const mock = join(dir, 'response.mjs')
+    const summary = join(dir, 'summary-' + exit)
+    fs.rmSync(summary, { force: true })
+    fs.writeFileSync(
+      mock,
+      `
+      import { readFileSync } from 'node:fs'
+      globalThis.fetch=async()=>new Response(readFileSync('dist/index.html'),{
+        headers:{'content-type':'text/html; charset=utf-8',...${JSON.stringify(headers)}}})`,
+    )
+    const run = spawnSync(
+      process.execPath,
+      ['--import', mock, 'tools/monitor.mjs'],
+      {
+        encoding: 'utf8',
+        timeout: 30000,
+        env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+      },
+    )
+    assert.equal(run.status, exit, run.stderr)
+    const result = fs.readFileSync(summary, 'utf8')
+    assert.match(result, /Approved SHA-256/)
+    assert.equal(result.includes('Both offline guides passed'), exit === 0)
+    if (exit) assert.match(result, /browser validation failed/i)
+  })
+}

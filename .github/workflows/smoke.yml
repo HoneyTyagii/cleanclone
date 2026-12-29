@@ -1,16 +1,27 @@
-name: Public snapshot smoke
-on: workflow_dispatch
+name: Public snapshots and release rehearsal
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 6 * * 2'
+
 permissions:
   contents: read
+
 concurrency:
-  group: public-snapshot
+  group: cleanclone-weekly
   cancel-in-progress: false
+
 jobs:
-  snapshot:
-    if: github.ref == 'refs/heads/main'
+  weekly:
+    strategy:
+      fail-fast: false
+      matrix:
+        command: ['npm run test:smoke', 'node tools/verify-release.mjs']
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -19,4 +30,7 @@ jobs:
           node-version: '24.22.3'
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run test:smoke
+      - run: ${{ matrix.command }}
+      - name: Failure guidance
+        if: failure()
+        run: echo 'Check acquisition and snapshot identity before changing expectations. For packaging, inspect the inventory, npm install and both checksums.' >> "$GITHUB_STEP_SUMMARY"

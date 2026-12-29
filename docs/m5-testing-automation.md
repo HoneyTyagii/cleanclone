@@ -24,7 +24,7 @@ All mandatory npm test scripts use [a second Node test reporter](../tools/mandat
 
 A three-minute job with no repository permissions reports Podman, delegated controllers, seccomp and SELinux availability. A green inventory means only that inventory ran. The [hosted image inventory](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md) cannot establish effective [rootless limits](https://docs.podman.io/en/latest/markdown/podman-run.1.html), the reviewed seccomp bytes, enforcing SELinux or approval. Never change those controls for CI. Follow [GitHub secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use). A public self-hosted job would expose a privileged trust boundary to workflow changes.
 
-The [manual smoke workflow](../.github/workflows/smoke.yml) accepts no URL or ref inputs and runs on main with a five-minute deadline. The local live check matched the pinned Octocat SHA, snapshot digest and README-only inventory. Missing package metadata correctly gave incomplete coverage, exit 2 and no execution. Rate limits, network errors and changed evidence fail this check.
+The original manual smoke check is included in the [Stage 8 weekly and manual workflow](automation.md). It accepts no URL or ref inputs. The local live check matched the pinned Octocat SHA, snapshot digest and README-only inventory. Missing package metadata correctly gave incomplete coverage, exit 2 and no execution. Rate limits, network errors and changed evidence fail this check.
 
 ## Trusted verification
 
