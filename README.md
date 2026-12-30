@@ -40,7 +40,7 @@ node src/cli.js scan examples/stale-script --out ../cleanclone-scan
 node src/cli.js report ../cleanclone-scan/report.json
 ```
 
-Open `../cleanclone-scan/report.html`. The scanner's diagnostic reads
+Open `../cleanclone-scan/report.html`. The output directory must not already exist. If you repeat the walkthrough, use a new sibling directory (for example, `../cleanclone-scan-2`) in both commands rather than deleting or overwriting earlier evidence. The scanner's diagnostic reads
 
 ```text
 blocker [confirmed] script_missing README.md:7 — Undefined script dev. Check npm start against the intended service.
